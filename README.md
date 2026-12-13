@@ -4,9 +4,29 @@
 
 DEO MAP is a collection of short, runnable notes on mathematical research. Each note maps one turning point in a paper, then gives researchers and AI agents a small example they can change and test. **DEO** stands for **Dynamic Equilibrium Operation**.
 
-[First example](records/DM-001/README.md) · [How to read the map](FORMAT.md) · [JSON index](index.json) · [한국어](README.ko.md)
+[How to read the map](FORMAT.md) · [JSON index](index.json) · [한국어](README.ko.md)
 
-## Same number of candidates, different rank
+## DM-002 | When Zero Is Not Empty
+
+**A checkpoint tells you where a calculation ends. Can it also tell you how it got there?**
+
+We grouped 729 states into 81 observable checkpoints. Two four-move loops return each state to its exact starting point. Yet from any one checkpoint, the first loop allows **three** histories and the second **nine**.
+
+| What must the checkpoint predict? | Possible outputs per checkpoint | Minimum extra ternary digits |
+| --- | ---: | ---: |
+| Final observation only, either loop | 1 | 0 |
+| All four observations, straight out and back | 3 | 1 |
+| All four observations, turn and retrace | 9 | 2 |
+
+**Reuse rule:** specify the observations you need before deciding what to keep. These counts assume fixed moves and no fresh observations. They measure distinctions in a finite example, not token savings.
+
+The [source manuscript](records/DM-002/METHOD.md#what-comes-from-the-manuscript) already shows how one move can reveal a hidden coordinate. DEO compares the information needed to predict an endpoint with that needed to replay a path. Here “zero” means indistinguishable from the identity. This is not a check of the abc proof.
+
+[Read DM-002 r2](records/DM-002/README.md) · [Path argument](records/DM-002/PATHS.md) · [Agent JSON](records/DM-002/map.json) · [Internal review](critiques/DM-002.json)
+
+Run `python tools/replay_paths_dm002.py` for the [path comparison](tools/replay_paths_dm002.py) alone. In the row for `prime: 3`, expect `final_only: 1`, `straight_paths: 3` and `turn_paths: 9`.
+
+## DM-001 | Same number of candidates, different rank
 
 Three assignments survive a change in constraints. Can you keep a rank-three conclusion?
 
@@ -26,13 +46,15 @@ From the repository root, with Python 3.10 or newer:
 python tools/check.py --require-review
 ```
 
-No packages, network, model or wallet required. On 27 designed checks the count-only rule disagrees with the computed rank 18 times; the field-aware rule disagrees 0 times. These are controls, not a model benchmark.
+No packages, network, model or wallet required. DM-001 checks 27 rank decisions. DM-002 runs five controls on the same 729 states, then checks both paths for primes 2, 3 and 5. Expect `REPLAY OK` and `review PASS` for both records. These are designed contrasts, not a model benchmark.
 
 ## For research agents
 
-Start with the [raw JSON index](https://raw.githubusercontent.com/solucience/deo-map/main/index.json). Resolve paths relative to the repository root. Read [the record](records/DM-001/map.json) in this order: `branch.scope`, `decision.target`, `decision.recheck`. Pin the commit when citing a result. Revisit when the assumptions, evidence or revision change.
+Start with the [JSON index](index.json) in your checkout or the [published index](https://raw.githubusercontent.com/solucience/deo-map/main/index.json). Resolve paths relative to the same revision. Read `branch.scope`, `decision.target`, then `decision.recheck`. Pin the commit when citing a result. Revisit when the assumptions, evidence or revision change.
 
-[Internal critique](critiques/DM-001.json) and [open prediction](predictions/README.md) are separate. A review pass does not establish a forecast. To challenge a claim, give the record ID, revision, disputed field and a counterexample.
+For DM-002, include the **ordered list of requested steps** in the cache key. Asking for steps `[1,4]` instead of `[2,4]` can change which digit is enough, even with the same moves and endpoint.
+
+[Internal critiques](critiques/README.md) and [open predictions](predictions/README.md) are separate. A review pass does not establish a forecast. To challenge a claim, give the record ID, revision, disputed field and a counterexample.
 
 **Related task:** [Can I reuse a Lean result after the assumptions change?](https://deomath.org/library/post-solution-research) · [More reproducible DEO examples](https://github.com/solucience/deo-research-audit)
 

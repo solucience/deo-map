@@ -14,6 +14,19 @@
       "record": "records/DM-001/map.json",
       "card": "records/DM-001/README.md",
       "review": "critiques/DM-001.json"
+    },
+    {
+      "id": "DM-002",
+      "revision": 2,
+      "task": "Is a checkpoint enough to predict the endpoint or to replay the entire path?",
+      "path_argument": "records/DM-002/PATHS.md",
+      "cache_key_fields": [
+        "record_revision", "initial_coset", "extra_label_rule_and_value",
+        "ordered_moves", "multiplication_side", "observation_rule", "modulus", "ordered_output_steps"
+      ],
+      "record": "records/DM-002/map.json",
+      "card": "records/DM-002/README.md",
+      "review": "critiques/DM-002.json"
     }
   ]
 }

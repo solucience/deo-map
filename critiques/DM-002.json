@@ -1,0 +1,37 @@
+{
+  "id": "DM-002",
+  "revision": 2,
+  "map_sha256": "62c0a3bc3640ea1662f3401ae8d9cd75e985d33c54238e60f8034891a91be144",
+  "first_verdict": "REVISE",
+  "first_map_sha256": "94ef7fd9143e619536e0ea3b9d5182531e5ec3341918b6a270c1253379a3a2fe",
+  "status": "PASS",
+  "reviewer": "Separate Codex critique session; internal AI review, not external peer review",
+  "reviewed_sha256": "62c0a3bc3640ea1662f3401ae8d9cd75e985d33c54238e60f8034891a91be144",
+  "rationale": "The separate critic checked the prefix-rank argument and reported independent matrix multiplication and coset enumeration for p = 2, 3, 5, 7. The two loops restore the exact state; their histories require p and p^2 labels per starting coset. This is an exact prediction bound for preset moves without further observations. It does not cover adaptive moves, verify the abc proof, or resolve the forecast.",
+  "findings": [
+    {
+      "objection": "An observation key sufficient for a fixed endpoint can fail on a different move or an intermediate observation.",
+      "response": "r2 names the move, side, observation, modulus and requested outputs. Two identity-return loops test terminal versus full-path reuse; the second switches the required coordinate.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "The forecast did not uniquely name the cited paper or specify what counts as evidence of reuse.",
+      "response": "r2 names OpenAI's abc manuscript. The predictions log requires a time-bounded v1 list and a passage showing retention and later use, not just two moves.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "A binary endpoint/path flag misses requests for selected intermediate observations.",
+      "response": "The index includes ordered_output_steps in the reuse key. The reading guides contrast requests for steps [1,4] and [2,4] on the same turning loop.",
+      "state": "ADDRESSED"
+    }
+  ],
+  "reviewed_on": "2026-12-13",
+  "reviewed_files_sha256": {
+    "records/DM-002/map.json": "62c0a3bc3640ea1662f3401ae8d9cd75e985d33c54238e60f8034891a91be144",
+    "records/DM-002/README.md": "461881d9c63fc70a00cffd77412779c1e46bf601d21397e028fcec98d37219c6",
+    "records/DM-002/METHOD.md": "d1d34090f2b582e73f320253da127115a7dd966ae6791cfcee79a65fc457123a",
+    "records/DM-002/PATHS.md": "1cc23f8edae85d1722ba12bdf4e29bafb670c236b6dc684b1fb35b611777d199",
+    "tools/replay_paths_dm002.py": "8a25df799d021a002b6589a6821ea1c969a11233e61c0268f2f2e82d915f15d1",
+    "tools/replay_dm002.py": "c0d347196e819c911d8df838e9544ad78699e23a3c9c1ca379739333bc8ed02e"
+  }
+}

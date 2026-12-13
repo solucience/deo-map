@@ -18,4 +18,6 @@ The checker tests shape, path consistency, exact toy calculations, rendered text
 
 For DM-001, the count-only baseline reuses rank three for any three triples. Score each of the nine readout pairs in each table row against matrix minors. These are designed controls, not an estimate of demand, model performance or prevalence.
 
+For [DM-002](../records/DM-002/README.md), challenge the cached observation with two representatives in the same coset. Compare the **next coset**, not the exact matrix. Check both sides of multiplication, equal-size extra digits and the triple-step control. Then vary the requested steps in the [path argument](../records/DM-002/PATHS.md) without changing the moves. A PASS is checked against six SHA-256 digests: the map, card, both arguments and both replay scripts. These detect drift against the recorded review, not reviewer identity. The forecast about later papers remains separate.
+
 Freeze the prediction at first public availability. At the deadline, log the original ID, public commit, full search interval and eligible papers, pinned locations, contrary evidence and verdict in a linked follow-up. Preserve misses. No public window or incomplete coverage means untested, never success. A forecast hit is not a causal explanation.

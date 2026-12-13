@@ -1,0 +1,114 @@
+{
+  "format": "deo-map/0.1",
+  "id": "DM-002",
+  "revision": 2,
+  "recorded_on": "2026-12-13",
+  "title": "When Zero Is Not Empty: Can Identical Observations Predict Different Next States?",
+  "answer": "Yes. One ternary digit can settle the next observation without determining the whole path.",
+  "source": {
+    "title": "OpenAI, The abc conjecture",
+    "url": "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-abc-conjecture-December-11-2026/build/main.tex",
+    "sha256": "107a60261f60a2e39ff4b4d6e007b571ad4a49a0401e7a17bc237d619539a4a7",
+    "locator": "Central translations and elementary moves, especially the example following the normal form lemma."
+  },
+  "origin": "Interpolate modulo p while retaining finer arithmetic information in a central coordinate.",
+  "bottleneck": "The same residue represents t and t+p; their longer Witt vectors differ.",
+  "transition": "The authors use triangular matrices and cosets. They already show how right multiplication can expose a hidden coordinate.",
+  "residual": "Which digit should a checkpoint retain? Does the answer change if we need the path?",
+  "branch": {
+    "setup": "DEO compares 729 states in UT₃ modulo 9. Write (a,b,z) for entries (12,23,13). Observe gH with H = {(3r,3s,0)}. Let e = (0,1,0). Optionally retain the upper ternary digit of a or b.",
+    "expected": [
+      {
+        "move": "g e",
+        "extra": "none",
+        "keys": 81,
+        "next_per_key": 3,
+        "action": "REOPEN"
+      },
+      {
+        "move": "e g",
+        "extra": "none",
+        "keys": 81,
+        "next_per_key": 1,
+        "action": "REUSE"
+      },
+      {
+        "move": "g e",
+        "extra": "a",
+        "keys": 243,
+        "next_per_key": 1,
+        "action": "REUSE"
+      },
+      {
+        "move": "g e",
+        "extra": "b",
+        "keys": 243,
+        "next_per_key": 3,
+        "action": "REOPEN"
+      },
+      {
+        "move": "g e³",
+        "extra": "none",
+        "keys": 81,
+        "next_per_key": 1,
+        "action": "REUSE"
+      }
+    ],
+    "alternative": "From the identity coset, (0,0,0), (3,0,0), (6,0,0) yield central values 0,3,6 after the right move. Keeping b cannot distinguish them.",
+    "scope": "Exact coset observations only. Zero denotes the identity observation. No integer redefinition or abc proof check.",
+    "paths": {
+      "scope": "Fixed right moves, no later input. Count distinct observed sequences per initial coset. Both loops restore the exact starting matrix.",
+      "A": "(1,0,0)",
+      "straight": "e e e⁻¹ e⁻¹",
+      "turn": "e A A⁻¹ e⁻¹",
+      "expected": [
+        {
+          "prime": 2,
+          "modulus": 4,
+          "states": 64,
+          "cosets": 16,
+          "final_only": 1,
+          "straight_paths": 2,
+          "turn_paths": 4,
+          "turn_paths_after_a": 2
+        },
+        {
+          "prime": 3,
+          "modulus": 9,
+          "states": 729,
+          "cosets": 81,
+          "final_only": 1,
+          "straight_paths": 3,
+          "turn_paths": 9,
+          "turn_paths_after_a": 3
+        },
+        {
+          "prime": 5,
+          "modulus": 25,
+          "states": 15625,
+          "cosets": 625,
+          "final_only": 1,
+          "straight_paths": 5,
+          "turn_paths": 25,
+          "turn_paths_after_a": 5
+        }
+      ]
+    }
+  },
+  "decision": {
+    "target": "For g e, the upper trit of a is sufficient and minimal in label count. Reuse only for a unique requested output.",
+    "recheck": "Key by move, side, observation, modulus and endpoint versus path. A changed key needs a new check.",
+    "follow_up": "https://deomath.org/library/post-solution-research",
+    "reference": "https://deomath.org/library/post-solution-research/reference.json"
+  },
+  "prediction": {
+    "status": "UNTESTED",
+    "claim": "A paper will track hidden information across consecutive right moves.",
+    "start": "After DM-002 first becomes public through",
+    "through": "2027-06-30",
+    "eligible": "UTC. List arXiv v1 submissions tagged math.NT citing OpenAI's The abc conjecture and using its central-translation construction.",
+    "hit": "Pin a passage identifying information retained after one right move and used in the next. Listing moves alone fails.",
+    "miss": "Eligible papers, no hit.",
+    "unobserved": "No eligible paper, incomplete search or no public window."
+  }
+}

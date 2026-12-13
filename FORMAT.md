@@ -2,7 +2,7 @@
 
 **A research transition record** is a short account of a change in mathematical strategy. One paper can contain several transitions. We map one at a time: where a strategy reached its limit, what the authors changed, and which conclusion a reader must now recheck. This is an experimental format by DEO Math Gauge (Dynamic Equilibrium Operation), not a paper ranking or a proof certificate.
 
-**Start here:** [Can equal candidate counts hide a loss of rank?](records/DM-001/README.md) · [Machine record](records/DM-001/map.json) · [Index](index.json)
+**Choose by task:** [Recheck a rank bound](records/DM-001/README.md) · [Decide what a checkpoint must retain](records/DM-002/README.md) · [Index](index.json)
 
 ## How to read a record
 
