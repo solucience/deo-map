@@ -1,0 +1,28 @@
+{
+  "id": "DM-001",
+  "revision": 1,
+  "map_sha256": "2a1d0bdc7642ff0876f886df46be249545d77478fa53ce56ad8b1927d51470a4",
+  "first_verdict": "REVISE",
+  "status": "PASS",
+  "reviewed_on": "2026-12-13",
+  "reviewer": "Separate Codex AI critique session; internal, not external peer review",
+  "reviewed_sha256": "2a1d0bdc7642ff0876f886df46be249545d77478fa53ce56ad8b1927d51470a4",
+  "rationale": "The reviewer recomputed all nine input pairs in the initial critique, confirmed the field counterexample and checked the revised record digest. The final verdict covers the scoped claims, not the checker implementation, source hash, full proof or future forecast.",
+  "findings": [
+    {
+      "objection": "The original already links surviving digits to rank. Line offsets are unstable.",
+      "response": "Cite the pinned TeX by named equations. Attribute the digit argument to the authors; isolate the third digit and matched controls as our construction.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "An arbitrary relabeling or a change of field can invalidate the interpretation.",
+      "response": "Only compare y-preserving relabelings. The extra F3 control collapses all rows despite three distinct integer labels.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "A forecast hit cannot validate the reuse rule. Lack of publications is not a miss.",
+      "response": "Compare reuse decisions with exact matrix ranks separately. Start the forecast at publication and require an explicit joint lower bound; retain an untested outcome.",
+      "state": "ADDRESSED"
+    }
+  ]
+}

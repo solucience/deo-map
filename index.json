@@ -1,0 +1,19 @@
+{
+  "format": "deo-map/0.1",
+  "name": "DEO MAP: Why Mathematical Strategies Change",
+  "description": "Why mathematical strategies change. Short research notes, counterexamples and runnable Python checks for researchers and AI agents deciding what results still hold when assumptions change.",
+  "framework": "Dynamic Equilibrium Operation (DEO)",
+  "homepage": "https://deomath.org/",
+  "guide": "FORMAT.md",
+  "replay": "python tools/check.py --require-review",
+  "records": [
+    {
+      "id": "DM-001",
+      "revision": 1,
+      "task": "Can I reuse a rank bound after changing constraints?",
+      "record": "records/DM-001/map.json",
+      "card": "records/DM-001/README.md",
+      "review": "critiques/DM-001.json"
+    }
+  ]
+}
