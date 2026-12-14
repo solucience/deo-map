@@ -1,0 +1,44 @@
+# DEO MAP 한 원본, 세 가지 발표 형식
+
+연구 내용은 GitHub의 `records/DM-xxx/map.json`에서만 고친다. 다른 플랫폼에 같은 글을 복사하지 않는다.
+
+| 순서 | 형식 | 독자가 하는 일 |
+| --- | --- | --- |
+| 1. GitHub | 연구 질문, 근거, 반례, 내부 비판, 실행 코드 | 인용할 커밋과 주장의 한계 확인 |
+| 2. Hugging Face | `solucience/deo-map` 누적 데이터셋 | 조건과 대조 사례를 검색해 자기 작업과 비교 |
+| 3. Kaggle | 연구별 Python 노트북 | 고정 결과를 먼저 재현하고 조건을 직접 변경 |
+
+두 파생본은 원본의 ID, 개정 번호, SHA-256과 고정 GitHub 주소로 연결된다. 노트북의 마지막에는 관련 [DEO Math Gauge 적용 안내](https://deomath.org/library/post-solution-research)가 있다. 아래 이름은 **게시 대상**이다. 공개 확인은 GitHub Actions 해당 실행의 요약에서 확인한다.
+
+## 게시 전 확인
+
+Git 전체 이력이 있는 체크아웃에서 실행한다. 재현과 파일 생성은 표준 라이브러리만 필요하다. 전체 게시 검사는 별도 가상환경의 Python 3.13을 기준으로 한다.
+
+```powershell
+python -B tools/build_public.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tools/requirements-publish.txt
+.\.venv\Scripts\python.exe -B -m unittest discover -s tools -p "test_*.py"
+```
+
+- `dist-public/hf/`: 데이터 카드와 MIT 고지, 연구별 `records.jsonl`, 대조별 `controls.jsonl`. 두 표는 `id`, `revision`, `map_sha256`으로 연결한다. 경로 수 관측은 `NOT_SCORED`로 남긴다.
+- `dist-public/kaggle/DM-001/replay.ipynb`: 유리수와 3을 법으로 하는 체에서 같은 세 행의 랭크를 비교한다. 예제의 랭크는 3과 1이다. 레이블 하나를 중복시켜 다시 실행해 본다.
+- `dist-public/kaggle/DM-002/replay.ipynb`: 끝점과 경로를 비교한다. 소수 3에서 끝점 1개, 직선 이력 3개, 회전 이력 9개다. 첫 좌표의 상위 자릿값을 고정한 마지막 셀에서 관측 시점을 `(2, 4)`에서 `(1, 4)`로 바꾸면 이력은 3개에서 1개가 된다.
+
+출력은 덮어쓸 수 있는 미리보기이며 Git에 넣지 않는다. 외부 원고와 비공개 자료는 배포하지 않는다. 내부 검토 통과는 원 논문 전체의 증명 인증이나 외부 동료 심사가 아니다.
+
+## 최초 활성화
+
+1. [워크플로](.github/workflows/publish-map.yml)를 검토하고 GitHub의 `main`에 반영한다. [Actions](https://github.com/solucience/deo-map/actions)에서 **DEO MAP editions → Run workflow**를 선택하고 `publish`를 끈 채 실행한다. 실행 결과의 `deo-map-editions-<커밋>` 파일을 검토한다. 이 단계에는 게시 토큰이 필요 없다.
+2. 두 플랫폼에서 실제로 관리하는 사용자명이 모두 `solucience`인지 확인한다. Hugging Face의 `solucience/deo-map`과 Kaggle의 `solucience/deo-map-001-same-count-different-rank`, `solucience/deo-map-002-same-endpoint-different-histories`가 다른 프로젝트에 쓰이지 않는지 확인한다.
+3. GitHub의 [Actions secrets](https://github.com/solucience/deo-map/settings/secrets/actions)에 `HF_TOKEN`과 `KAGGLE_API_TOKEN`을 등록한다. [Hugging Face 토큰](https://huggingface.co/settings/tokens)은 해당 데이터셋 쓰기 권한으로 제한한다. 새로 만들 권한이 없다면 공개 빈 데이터셋을 먼저 만든다. [Kaggle 설정](https://www.kaggle.com/settings)에서는 API Token을 사용한다. 토큰이나 `kaggle.json`은 Git, 채팅, 로그에 넣지 않는다. 게시 코드가 실행되는 main에 대한 변경 권한을 신뢰할 수 있는 관리자로 한정한다.
+4. 자동 게시를 시작할 때만 [Actions variables](https://github.com/solucience/deo-map/settings/variables/actions)에 `DEO_PUBLISH` 값을 `enabled`로 설정한다. 기존 연구는 **main → Run workflow → publish 선택**으로 처음 게시한다.
+5. 이후 `records/**`, `critiques/DM-*.json`, `index.json`, `tools/replay*.py`의 main 푸시가 자동 게시 대상이다. 일반 소개글이나 게시기 자체만 수정한 경우에는 수동 실행한다. 중단하려면 변수를 제거한다. 진행 중인 실행은 Actions에서 별도로 취소한다.
+
+## 게시 규칙과 복구
+
+- 첫 단계에서 모든 연구의 재현, 내부 비판 PASS, 입력 파일과 생성 결과를 확인한다. 실행 도중 main이 앞서가면 이전 커밋을 다시 게시하지 말고 최신 main에서 실행한다.
+- 두 비밀값이 모두 등록돼 있어야 한다. 각 게시 단계에는 해당 플랫폼의 토큰만 전달한다. Hugging Face는 4개 파일을 한 커밋으로 반영하고 비로그인 요청으로 공개 버전의 파일을 바이트 단위로 대조한다. 하나라도 다르면 Kaggle은 시작하지 않는다.
+- Kaggle은 Hugging Face를 다시 확인하고 연구 ID 순으로 실행한다. 기존 셀이 같으면 새 버전을 만들지 않고 실행 상태와 원격 셀을 확인한다. 실행 완료는 Kaggle API의 `COMPLETE`와 셀 일치 기준이며 검색 노출을 보장하지 않는다.
+- 공개 파일이 아직 보이지 않거나 실행이 지연된 경우 먼저 원격 상태를 확인한다. 주소 충돌, 접근 거부, 비공개 자료, 예상 밖의 메타데이터는 자동 교체하지 않는다. 같은 셀이 이미 실패 상태라면 원인을 고치거나 Kaggle에서 재실행하고 확인한다. 이후 최신 main에서 수동 게시를 다시 실행한다. 앞 플랫폼의 성공은 뒤 단계 실패로 취소되지 않는다.
+- 새로운 연구 유형은 기존 [형식](FORMAT.md), 카드와 비판 기록에 더해 `tools/check.py`의 검산, `tools/build_public.py`의 `EDITIONS`와 대조 표·노트북 작성 규칙, 기대 결과 테스트를 함께 추가한다. 등록되지 않은 실행 코드는 자동 게시하지 않는다. 이후 수정은 원본과 검토 기록에서 다시 시작한다.

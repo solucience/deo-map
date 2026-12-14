@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 .env
 .env.*
+dist-public/
+.ipynb_checkpoints/
+kaggle.json

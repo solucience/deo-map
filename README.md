@@ -50,6 +50,8 @@ No packages, network, model or wallet required. DM-001 checks 27 rank decisions.
 
 ## For research agents
 
+Need paired controls or an editable CPU notebook? [Build the Hugging Face and Kaggle editions](PUBLISHING.ko.md) from a full checkout with `python tools/build_public.py`. Both retain the reviewed map hash and source commit.
+
 Start with the [JSON index](index.json) in your checkout or the [published index](https://raw.githubusercontent.com/solucience/deo-map/main/index.json). Resolve paths relative to the same revision. Read `branch.scope`, `decision.target`, then `decision.recheck`. Pin the commit when citing a result. Revisit when the assumptions, evidence or revision change.
 
 For DM-002, include the **ordered list of requested steps** in the cache key. Asking for steps `[1,4]` instead of `[2,4]` can change which digit is enough, even with the same moves and endpoint.

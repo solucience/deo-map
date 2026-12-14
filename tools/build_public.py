@@ -1,0 +1,270 @@
+"""Build offline editions from reviewed GitHub records. No publishing credentials."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from check import ROOT, check, read, require
+
+REPO = "solucience/deo-map"
+GITHUB = f"https://github.com/{REPO}"
+HUB = f"https://huggingface.co/datasets/{REPO}"
+OUT = ROOT / "dist-public"
+CREDIT = ("OpenAI Codex conducted this exploratory study from the Dynamic Equilibrium "
+          "Operation (DEO) perspective. The separate AI critique is internal, not external peer review.")
+# Only explicitly selected, offline replays can become notebook code.
+EDITIONS = {
+    "DM-001": ("DEO MAP 001 Same Count Different Rank", ["replay_dm001.py"]),
+    "DM-002": ("DEO MAP 002 Same Endpoint Different Histories",
+               ["replay_dm002.py", "replay_paths_dm002.py"]),
+}
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+
+
+def encoded(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def lines(rows):
+    return "".join(encoded(row) + "\n" for row in rows)
+
+
+def descriptions(entry, m, revision):
+    folder = f"{GITHUB}/blob/{revision}/records/{m['id']}"
+    return {
+        "id": m["id"], "revision": m["revision"], "task": entry["task"],
+        "title": m["title"], "answer": m["answer"], "source": m["source"]["url"],
+        "source_sha256": m["source"]["sha256"], "locator": m["source"]["locator"],
+        "origin": m["origin"], "bottleneck": m["bottleneck"], "transition": m["transition"],
+        "residual": m["residual"], "setup": m["branch"]["setup"],
+        "alternative": m["branch"]["alternative"], "scope": m["branch"]["scope"],
+        "reuse": m["decision"]["target"], "recheck": m["decision"]["recheck"],
+        "forecast": m["prediction"]["claim"], "forecast_status": m["prediction"]["status"],
+        "github": f"{folder}/README.md", "record_url": f"{folder}/map.json",
+        "review_url": f"{GITHUB}/blob/{revision}/{entry['review']}",
+        "map_sha256": sha256((ROOT / entry["record"]).read_bytes()).hexdigest(),
+        "related_task": m["decision"]["follow_up"],
+    }
+
+
+def controls(m, record):
+    for kind in ("expected", "paths"):
+        part = m["branch"] if kind == "expected" else m["branch"].get("paths")
+        if not part:
+            continue
+        for i, row in enumerate(part["expected"], 1):
+            if kind == "paths":
+                keys = ("prime", "modulus")
+                inputs = {k: part[k] for k in ("A", "straight", "turn")}
+                name = "path"
+            elif m["id"] == "DM-001":
+                keys, inputs, name = ("constraint", "field"), {}, "rank"
+            else:
+                keys, inputs, name = ("move", "extra"), {}, "endpoint"
+            inputs.update({k: row[k] for k in keys})
+            yield {
+                "case_id": f"{m['id']}-r{m['revision']}-{name}-{i}",
+                "id": m["id"], "revision": m["revision"], "kind": name,
+                "input_json": encoded(inputs),
+                "observed_json": encoded({k: v for k, v in row.items() if k not in keys and k != "action"}),
+                "reuse_action": row.get("action", "NOT_SCORED"),
+                "scope": part["scope"], "map_sha256": record["map_sha256"],
+                "record_url": record["record_url"],
+            }
+
+
+def dataset_card(records, cases):
+    tasks = "\n".join(f"- [{row['id']} r{row['revision']}: {row['task']}]({row['github']})"
+                      for row in records)
+    return f"""---
+pretty_name: "DEO MAP: Mathematical Strategy Transitions"
+language:
+- en
+license: mit
+tags:
+- mathematics
+- mathematical-reasoning
+- counterexamples
+- reproducible-research
+- proof-reuse
+configs:
+- config_name: records
+  default: true
+  data_files:
+  - split: test
+    path: records.jsonl
+- config_name: controls
+  data_files:
+  - split: test
+    path: controls.jsonl
+---
+
+# DEO MAP: What can you reuse when assumptions change?
+
+{tasks}
+
+**records** ({len(records)} rows) connects the source's origin, bottleneck and transition
+to DEO's residual question, control, decision and untested forecast. Follow record_url
+for the exact scope, conditions and forecast criteria. **controls** ({len(cases)} rows)
+contains designed finite contrasts, not independent samples or model scores.
+
+Join by id, revision and map_sha256. Parse input_json and observed_json as JSON objects.
+REUSE and REOPEN refer only to the specified target. NOT_SCORED reports path counts
+without turning them into a verdict. The test split is public and includes answers.
+These examples do not certify the source papers or predict real agent behavior.
+
+```python
+from datasets import load_dataset
+for row in load_dataset("{REPO}", "controls", split="test"):
+    print(row["case_id"], row["input_json"], row["observed_json"])
+```
+
+[GitHub and CPU replay]({GITHUB}) | [DEO Math Gauge](https://deomath.org/)
+
+{CREDIT} MIT covers the original DEO material only. Linked papers remain with their authors.
+"""
+
+
+def notebook(m, record, scripts):
+    cells = []
+
+    def cell(kind, body):
+        item = {"cell_type": kind, "id": f"cell-{len(cells):02d}",
+                "metadata": {}, "source": body.strip() + "\n"}
+        if kind == "code":
+            item.update(outputs=[], execution_count=None)
+        cells.append(item)
+
+    def replay_source(name):
+        source = (ROOT / "tools" / name).read_text(encoding="utf-8")
+        return source.partition('if __name__ == "__main__":')[0].rstrip()
+
+    b = m["branch"]
+    cell("markdown", f"""# {record['task']}
+
+**{m['id']} r{m['revision']} | {m['title']}**
+
+{m['answer']}
+
+**Source.** [{m['source']['title']}]({record['source']}) · {record['locator']}
+
+{m['bottleneck']} {m['transition']}
+
+**DEO question.** {m['residual']}
+
+{b['setup']}
+
+Run all cells on CPU, offline. The assertions compare with [the frozen record]({record['record_url']}).
+{b['scope']}""")
+    cell("code", replay_source(scripts[0]))
+    first = "rows, count_errors, label_errors = replay()" if m["id"] == "DM-001" else "rows = replay()"
+    cell("code", f"""{first}
+assert rows == {b['expected']!r}
+for row in rows:
+    print(row)""")
+
+    if m["id"] == "DM-001":
+        cell("markdown", """## Change the field, not the number of assignments
+
+Try replacing one label by a duplicate. Then compare the same rows over the
+rationals and modulo 3. Which rank-three conclusion survives?""")
+        cell("code", """labels = [0, 27, 54]
+matrix = [(1, y, y*y) for y in labels]
+for modulus in (None, 3):
+    print("Field:", "Q" if modulus is None else "F3", "Rank:", rank3(matrix, modulus))
+print("Mismatches across the fixed controls:", count_errors, "vs", label_errors)""")
+    else:
+        paths = b["paths"]
+        cell("markdown", f"""## Same endpoint, different histories
+
+Compare **{paths['straight']}** with **{paths['turn']}** for A = {paths['A']}.
+{paths['scope']} [Why prefix rank matters]({record['github'].replace('README.md','PATHS.md')}).""")
+        # Both scripts use E, but one is a group element and the other a pair of moves.
+        path_source = re.sub(r"\bE\b", "E_MOVE", replay_source(scripts[1]))
+        cell("code", path_source.replace("def replay():", "def replay_paths():"))
+        cell("code", f"""histories = replay_paths()
+assert histories == {paths['expected']!r}
+print("prime | endpoint | straight | turn | turn after keeping a")
+for row in histories:
+    print(row['prime'], row['final_only'], row['straight_paths'],
+          row['turn_paths'], row['turn_paths_after_a'], sep="     | ")""")
+        cell("markdown", """## Change what you ask the checkpoint to remember
+
+Keep the upper digit of the first coordinate fixed at zero in the identity coset.
+Try steps (1, 4), then (2, 4) on the same loop. A hidden distinction can appear
+and disappear before the final observation.""")
+        cell("code", """steps = (2, 4)
+traces = [list(walk(h, TURN, 9)) for h in H if h[0] == 0]
+outputs = {tuple(observe(trace[i-1]) for i in steps) for trace in traces}
+print("Distinct requested histories:", len(outputs))
+for output in sorted(outputs):
+    print(output)""")
+
+    cell("markdown", f"""## When to reopen the decision
+
+{m['decision']['target']} {m['decision']['recheck']}
+
+**Counterexample.** {b['alternative']}
+
+[GitHub source]({record['github']}) · [Internal critique]({record['review_url']}) ·
+[Hugging Face dataset]({HUB}) · [Related task: changed proof assumptions]({record['related_task']})
+
+{CREDIT}
+
+Record SHA-256: `{record['map_sha256']}`
+
+{(ROOT / 'LICENSE').read_text(encoding='utf-8')}""")
+    return {"nbformat": 4, "nbformat_minor": 5, "cells": cells,
+            "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}}}
+
+
+def build():
+    check(require_review=True)
+    require(git("rev-parse", "--is-shallow-repository") == "false", "need full Git history")
+    records, cases, files = [], [], {}
+    for entry in read(ROOT / "index.json")["records"]:
+        key = entry["id"]
+        require(key in EDITIONS, f"no reviewed notebook adapter for {key}")
+        title, scripts = EDITIONS[key]
+        # A new paper should not force a new Kaggle version for every earlier paper.
+        paths = [f"records/{key}", entry["review"], "LICENSE", *(f"tools/{s}" for s in scripts)]
+        revision = git("log", "-1", "--format=%H", "--", *paths)
+        require(re.fullmatch("[0-9a-f]{40}", revision) and not git("status", "--porcelain", "--", *paths),
+                f"commit the reviewed inputs before building {key}")
+        m = read(ROOT / entry["record"])
+        record = descriptions(entry, m, revision)
+        records.append(record)
+        cases.extend(controls(m, record))
+        slug = title.lower().replace(" ", "-")
+        require(re.fullmatch("[a-z0-9-]{5,50}", slug), "invalid Kaggle slug")
+        meta = {"id": f"solucience/{slug}", "title": title, "code_file": "replay.ipynb",
+                "language": "python", "kernel_type": "notebook", "enable_gpu": False,
+                "enable_tpu": False, "enable_internet": False, "is_private": False,
+                "dataset_sources": [], "competition_sources": [], "kernel_sources": []}
+        base = f"kaggle/{key}/"
+        files[base + "kernel-metadata.json"] = encoded(meta) + "\n"
+        files[base + "replay.ipynb"] = encoded(notebook(m, record, scripts)) + "\n"
+
+    files["hf/README.md"] = dataset_card(records, cases)
+    files["hf/LICENSE"] = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    files["hf/records.jsonl"] = lines(records)
+    files["hf/controls.jsonl"] = lines(cases)
+    return {key: value.encode("utf-8") for key, value in files.items()}
+
+
+def write(files):
+    for name, body in files.items():
+        path = OUT / name
+        require(path.resolve().is_relative_to(ROOT / "dist-public"), "unexpected output path")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+    print(f"Built {len(files)} files under {OUT.name}/")
+
+
+if __name__ == "__main__":
+    write(build())

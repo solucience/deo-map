@@ -1,0 +1,5 @@
+# Publication CI only. Ordinary replays use the standard library.
+huggingface-hub==2.7.0
+kaggle==2.2.5
+nbformat==5.11.1
+PyYAML==6.0.4

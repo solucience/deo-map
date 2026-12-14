@@ -1,0 +1,80 @@
+name: DEO MAP editions
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'records/**'
+      - 'critiques/DM-*.json'
+      - 'index.json'
+      - 'tools/replay*.py'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish all reviewed editions (requires DEO_PUBLISH=enabled)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deo-map-publication
+  cancel-in-progress: false
+
+jobs:
+  editions:
+    if: github.repository == 'solucience/deo-map' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      DEO_PUBLISH: ${{ vars.DEO_PUBLISH }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Build reviewed material and run offline tests
+        run: |
+          python -B tools/build_public.py
+          python -m pip install -r tools/requirements-publish.txt
+          python -B -m unittest discover -s tools -p "test_*.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deo-map-editions-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist-public/hf/*
+            dist-public/kaggle/*/kernel-metadata.json
+            dist-public/kaggle/*/replay.ipynb
+      - name: Check opt-in and credential availability
+        id: gate
+        env:
+          REQUESTED: ${{ github.event_name == 'push' || inputs.publish }}
+          HAS_HF: ${{ secrets.HF_TOKEN != '' }}
+          HAS_KAGGLE: ${{ secrets.KAGGLE_API_TOKEN != '' }}
+        run: |
+          if [[ "$REQUESTED" != true || "$DEO_PUBLISH" != enabled ]]; then
+            echo "Preview only. No platform writes." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ "$HAS_HF" != true || "$HAS_KAGGLE" != true ]]; then
+            echo "::error::Set both HF_TOKEN and KAGGLE_API_TOKEN before publishing."
+            exit 1
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Publish and verify public Hugging Face snapshot
+        id: hub
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -B tools/publish.py hf
+      - name: Run and verify Kaggle notebooks in order
+        if: steps.gate.outputs.publish == 'true' && steps.hub.outcome == 'success'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -B tools/publish.py kaggle
