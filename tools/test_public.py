@@ -67,9 +67,11 @@ class PublicationTests(unittest.TestCase):
         for key in editions.SINGLES:
             flag = "publish_" + key.lower().replace("-", "")
             self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"][flag]["default"])
-            self.assertIn(f"inputs.{flag} && '{key}'", flow["jobs"]["editions"]["env"]["DEO_RECORD"])
+            self.assertIn(f"inputs.{flag} && '{key}'", flow["jobs"]["editions"]["env"]["SINGLE"])
+        self.assertNotIn("DEO_RECORD", flow["jobs"]["editions"]["env"])
         steps = flow["jobs"]["editions"]["steps"]
         gate = next(s for s in steps if s.get("id") == "gate")
+        self.assertIn('echo "DEO_RECORD=$SINGLE" >> "$GITHUB_ENV"', gate["run"])
         self.assertIn("!contains(github.event.head_commit.message, '[github-only]')", gate["env"]["REQUESTED"])
         self.assertEqual(steps[-2]["id"], "hub")
         self.assertIn("steps.hub.outcome == 'success'", steps[-1]["if"])
@@ -193,7 +195,8 @@ class PublicationTests(unittest.TestCase):
 
     def test_block_kaggle_on_public_byte_mismatch(self):
         info = {"sha": "123", "private": False, "id": editions.REPO}
-        with (patch.object(publish, "OUT", self.out), patch.object(publish, "check_main"),
+        with (patch.object(publish.os, "environ", {"DEO_PUBLISH": "enabled"}),
+              patch.object(publish, "OUT", self.out), patch.object(publish, "check_main"),
               patch.object(publish, "build", return_value=self.files),
               patch.object(publish, "public_bytes", side_effect=[json.dumps(info).encode(), b"other"]),
               patch.object(publish, "sync_kaggle") as sync):

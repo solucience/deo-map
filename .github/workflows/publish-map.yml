@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 35
     env:
       DEO_PUBLISH: ${{ vars.DEO_PUBLISH }}
-      DEO_RECORD: ${{ inputs.publish_dm001 && 'DM-001' || inputs.publish_dm002 && 'DM-002' || inputs.publish_dm003 && 'DM-003' || '' }}
+      SINGLE: ${{ inputs.publish_dm001 && 'DM-001' || inputs.publish_dm002 && 'DM-002' || inputs.publish_dm003 && 'DM-003' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +62,7 @@ jobs:
             echo "::error::Select only one standalone edition per run."
             exit 1
           fi
-          python -B tools/build_public.py
+          DEO_RECORD="$SINGLE" python -B tools/build_public.py
           python -m pip install -r tools/requirements-publish.txt
           # Kaggle prints login instructions on import without a token; keep import errors on stderr.
           python -B -c "from kaggle import api; from huggingface_hub import HfApi" > /dev/null
@@ -84,10 +84,11 @@ jobs:
           HAS_HF: ${{ secrets.HF_TOKEN != '' }}
           HAS_KAGGLE: ${{ secrets.KAGGLE_API_TOKEN != '' }}
         run: |
-          if [[ -n "$DEO_RECORD" && ( "$REQUESTED" == true || "$REHEARSAL" == true ) ]]; then
+          if [[ -n "$SINGLE" && ( "$REQUESTED" == true || "$REHEARSAL" == true ) ]]; then
             echo "::error::Do not combine a single public edition with other modes."
             exit 1
-          elif [[ -n "$DEO_RECORD" ]]; then
+          elif [[ -n "$SINGLE" ]]; then
+            echo "DEO_RECORD=$SINGLE" >> "$GITHUB_ENV"
             echo "DEO_PUBLISH=single" >> "$GITHUB_ENV"
           elif [[ "$REHEARSAL" == true && "$REQUESTED" == true ]]; then
             echo "::error::Choose only one destination."
