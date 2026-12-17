@@ -1,5 +1,7 @@
 # Publication CI only. Ordinary replays use the standard library.
 huggingface-hub==2.7.0
 kaggle==2.2.5
+# kaggle.models.upload_file imports six, but the package does not install it.
+six==1.17.0
 nbformat==5.11.1
 PyYAML==6.0.4
