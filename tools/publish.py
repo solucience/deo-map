@@ -1,6 +1,7 @@
 """Explicit main-only publisher. Never upload a working directory or a user-supplied URL."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ import tempfile
 import time
 from urllib.request import urlopen
 
-from build_public import GITHUB, HUB, OUT, REPO, build, git
+from build_public import DATASET, GITHUB, HUB, OUT, REPO, build, git
 from check import read, require
 
 OWNER = REPO.split("/")[0]
@@ -23,7 +24,9 @@ def report(line):
 
 def check_main():
     require(os.getenv("GITHUB_REPOSITORY") == REPO and os.getenv("GITHUB_REF") == "refs/heads/main"
-            and os.getenv("DEO_PUBLISH") == "enabled", "publication disabled or wrong target")
+            and os.getenv("DEO_PUBLISH") in ("private", "enabled"), "publication disabled or wrong target")
+    if os.getenv("DEO_PUBLISH") == "private":
+        require(os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch", "manual rehearsal only")
     head = git("rev-parse", "HEAD")
     require(head == os.getenv("GITHUB_SHA") and not git("status", "--porcelain", "--untracked-files=no"),
             "checkout is not the requested clean commit")
@@ -37,36 +40,52 @@ def public_bytes(url):
 
 
 def check_hub(files, sha=None):
-    info = json.loads(public_bytes(f"https://huggingface.co/api/datasets/{REPO}"))
-    require(info["private"] is False and info["id"] == REPO, "dataset not public")
+    info = json.loads(public_bytes(f"https://huggingface.co/api/datasets/{DATASET}"))
+    require(info["private"] is False and info["id"].lower() == REPO, "dataset not public")
     require(not sha or info["sha"] == sha, "dataset head differs from upload")
     for name, data in files.items():
         require(public_bytes(f"{HUB}/resolve/{info['sha']}/{name}") == data, f"Hub mismatch: {name}")
     return info["sha"]
 
 
-def sync_hub(api, files):
+def private_bytes(api, sha, name):
+    path = api.hf_hub_download(DATASET, name, repo_type="dataset", revision=sha, force_download=True)
+    return Path(path).read_bytes()
+
+
+def check_private_hub(api, files, sha):
+    info = api.dataset_info(DATASET)
+    require(info.id.lower() == REPO and info.private is True and info.sha == sha,
+            "private dataset or revision changed")
+    for name, data in files.items():
+        require(private_bytes(api, sha, name) == data, f"Hub mismatch: {name}")
+
+
+def sync_hub(api, files, private=False):
     from huggingface_hub import CommitOperationAdd
     from huggingface_hub.errors import RepositoryNotFoundError
 
     require(api.whoami()["name"].lower() == OWNER, "wrong Hugging Face user")
     try:
-        info = api.dataset_info(REPO)
+        info = api.dataset_info(DATASET)
     except RepositoryNotFoundError:
-        api.create_repo(REPO, repo_type="dataset", private=False, exist_ok=False)
-        info = api.dataset_info(REPO)
-    require(info.id == REPO and info.private is False and not info.gated, "wrong, private or gated dataset")
+        require(not private, "private test requires an existing dataset")
+        api.create_repo(DATASET, repo_type="dataset", private=False, exist_ok=False)
+        info = api.dataset_info(DATASET)
+    require(info.id.lower() == REPO and info.private is private and not info.gated,
+            "wrong dataset, visibility or access policy")
     names = {x.rfilename for x in (info.siblings or [])} - {".gitattributes"}
     require(not names or names == set(files), "unexpected files in destination; inspect before publishing")
     if names:
-        current = {n: public_bytes(f"{HUB}/resolve/{info.sha}/{n}") for n in names}
+        current = {n: private_bytes(api, info.sha, n) if private else
+                   public_bytes(f"{HUB}/resolve/{info.sha}/{n}") for n in names}
         require(b"# DEO MAP:" in current["README.md"] and GITHUB.encode() in current["README.md"],
                 "not a managed dataset")
         if current == files:
             return info.sha
     check_main()
     commit = api.create_commit(
-        repo_id=REPO, repo_type="dataset", parent_commit=info.sha,
+        repo_id=DATASET, repo_type="dataset", parent_commit=info.sha,
         operations=[CommitOperationAdd(path_in_repo=n, path_or_fileobj=data) for n, data in files.items()],
         commit_message=f"DEO MAP from {os.environ['GITHUB_SHA']}",
     )
@@ -79,13 +98,13 @@ def sources(notebook):
             for c in notebook["cells"]]
 
 
-def pull(api, slug):
+def pull(api, slug, private=False):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / "replay.ipynb"
         path.touch()
         api.kernels_pull(slug, str(path), metadata=True)
         meta = read(path.parent / "kernel-metadata.json")
-        require(meta["id"].lower() == slug and meta["is_private"] is False, "wrong or private notebook")
+        require(meta["id"].lower() == slug and meta["is_private"] is private, "wrong notebook or visibility")
         require(not any(meta[k] for k in ("enable_gpu", "enable_tpu", "enable_internet")),
                 "unexpected compute or internet settings")
         return sources(read(path))
@@ -101,16 +120,18 @@ def wait_for_run(api, ref):
     raise TimeoutError(f"{ref}: execution still unconfirmed; do not resubmit blindly")
 
 
-def sync_notebook(api, folder):
+def sync_notebook(api, folder, private=False):
     from requests.exceptions import HTTPError
 
     meta = read(folder / "kernel-metadata.json")
+    require(meta["is_private"] is private and meta["id"].startswith(OWNER + "/"),
+            "wrong notebook target")
     slug = meta["id"]
     wanted = sources(read(folder / "replay.ipynb"))
     ref = slug
     # Search results can lag a push; check this exact address before every write.
     try:
-        previous = pull(api, slug)
+        previous = pull(api, slug, private)
     except HTTPError as exc:
         if exc.response is None or exc.response.status_code != 404:
             raise
@@ -125,34 +146,58 @@ def sync_notebook(api, folder):
         ref = f"{slug}/{result.version_number}"
         report(f"Pushed {ref}; awaiting execution.")
     wait_for_run(api, ref)
-    require(pull(api, slug) == wanted, f"{slug}: remote cells differ")
+    require(pull(api, slug, private) == wanted, f"{slug}: remote cells differ")
     report(f"Verified [Kaggle: {slug}](https://www.kaggle.com/code/{slug}) (COMPLETE)")
 
 
-def sync_kaggle(api, folders):
+def sync_kaggle(api, folders, private=False):
     require((api.get_config_value("username") or "").lower() == OWNER, "wrong Kaggle user")
     for folder in folders:
-        sync_notebook(api, folder)
+        if not private:
+            sync_notebook(api, folder)
+            continue
+        # Never stage a private trial at the production slug or modify the artifact.
+        with tempfile.TemporaryDirectory() as work:
+            trial = Path(work)
+            meta = read(folder / "kernel-metadata.json")
+            meta.update(title="DEO MAP Trial " + folder.name,
+                        id=f"{OWNER}/deo-map-trial-{folder.name.lower()}", is_private=True)
+            (trial / "kernel-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+            (trial / "replay.ipynb").write_bytes((folder / "replay.ipynb").read_bytes())
+            sync_notebook(api, trial, private=True)
 
 
 def publish(stage):
     check_main()
+    private = os.getenv("DEO_PUBLISH") == "private"
     files = build()
     for name, data in files.items():
         require((OUT / name).read_bytes() == data, f"prepared file changed: {name}")
     dataset = {n[3:]: body for n, body in files.items() if n.startswith("hf/")}
+    digest = sha256(json.dumps({n: sha256(b).hexdigest() for n, b in files.items()},
+                               sort_keys=True).encode()).hexdigest()
     if stage == "hf":
         from huggingface_hub import HfApi
-        sha = sync_hub(HfApi(token=os.environ["HF_TOKEN"]), dataset)
-        check_hub(dataset, sha)
-        report(f"Verified [Hugging Face snapshot]({HUB}/tree/{sha}) anonymously.")
+        api = HfApi(token=os.environ["HF_TOKEN"])
+        sha = sync_hub(api, dataset, private)
+        if private:
+            check_private_hub(api, dataset, sha)
+            report("Verified four private Hugging Face files by authenticated download.")
+        else:
+            check_hub(dataset, sha)
+            report(f"Verified [Hugging Face snapshot]({HUB}/tree/{sha}) anonymously.")
+        if os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                out.write(f"verified={digest}\n")
     else:
-        # Also enforce order when only the second step is retried.
-        check_hub(dataset)
+        if private:
+            require(os.getenv("VERIFIED_EDITION") == digest, "private Hub verification missing")
+        else:
+            check_hub(dataset)
         require(os.getenv("KAGGLE_API_TOKEN"), "missing Kaggle token")
         from kaggle import api
         folders = sorted((OUT / n).parent for n in files if n.endswith("/kernel-metadata.json"))
-        sync_kaggle(api, folders)
+        sync_kaggle(api, folders, private)
 
 
 if __name__ == "__main__":

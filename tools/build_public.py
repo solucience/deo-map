@@ -10,7 +10,8 @@ from check import ROOT, check, read, require
 
 REPO = "solucience/deo-map"
 GITHUB = f"https://github.com/{REPO}"
-HUB = f"https://huggingface.co/datasets/{REPO}"
+DATASET = "SOLUCIENCE/deo-map"
+HUB = f"https://huggingface.co/datasets/{DATASET}"
 OUT = ROOT / "dist-public"
 CREDIT = ("OpenAI Codex conducted this exploratory study from the Dynamic Equilibrium "
           "Operation (DEO) perspective. The separate AI critique is internal, not external peer review.")
@@ -115,12 +116,12 @@ contains designed finite contrasts, not independent samples or model scores.
 
 Join by id, revision and map_sha256. Parse input_json and observed_json as JSON objects.
 REUSE and REOPEN refer only to the specified target. NOT_SCORED reports path counts
-without turning them into a verdict. The test split is public and includes answers.
+without turning them into a verdict. The test split includes answers.
 These examples do not certify the source papers or predict real agent behavior.
 
 ```python
 from datasets import load_dataset
-for row in load_dataset("{REPO}", "controls", split="test"):
+for row in load_dataset("{DATASET}", "controls", split="test"):
     print(row["case_id"], row["input_json"], row["observed_json"])
 ```
 

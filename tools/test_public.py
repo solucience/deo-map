@@ -56,11 +56,13 @@ class PublicationTests(unittest.TestCase):
         flow = yaml.safe_load((editions.ROOT / ".github/workflows/publish-map.yml").read_text("utf-8"))
         self.assertEqual(flow["on"]["push"]["branches"], ["main"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish"]["default"])
+        self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["rehearsal"]["default"])
         steps = flow["jobs"]["editions"]["steps"]
         self.assertEqual(steps[-2]["id"], "hub")
         self.assertIn("steps.hub.outcome == 'success'", steps[-1]["if"])
         self.assertEqual(set(steps[-2]["env"]), {"HF_TOKEN"})
-        self.assertEqual(set(steps[-1]["env"]), {"KAGGLE_API_TOKEN"})
+        self.assertEqual(set(steps[-1]["env"]), {"KAGGLE_API_TOKEN", "VERIFIED_EDITION"})
+        self.assertIn("steps.hub.outputs.verified", steps[-1]["env"]["VERIFIED_EDITION"])
 
     def test_offline_replay_and_rerun(self):
         import nbformat
@@ -137,10 +139,57 @@ class PublicationTests(unittest.TestCase):
         api.create_commit.return_value.oid = "def"
         with patch.object(publish.os, "environ", {"GITHUB_SHA": "123"}), patch.object(publish, "check_main"):
             self.assertEqual(publish.sync_hub(api, self.dataset), "def")
-        api.create_repo.assert_called_once_with(editions.REPO, repo_type="dataset", private=False, exist_ok=False)
+        api.create_repo.assert_called_once_with(editions.DATASET, repo_type="dataset", private=False, exist_ok=False)
         args = api.create_commit.call_args.kwargs
         self.assertEqual(args["parent_commit"], "abc")
         self.assertEqual({op.path_in_repo: op.path_or_fileobj for op in args["operations"]}, self.dataset)
+
+    def test_private_hub_is_pinned_and_requires_exact_bytes(self):
+        api = Mock()
+        api.whoami.return_value = {"name": "SOLUCIENCE"}
+        info = NS(id="SOLUCIENCE/deo-map", private=True, gated=False, sha="abc",
+                  siblings=[NS(rfilename=n) for n in self.dataset])
+        api.dataset_info.return_value = info
+        api.hf_hub_download.side_effect = lambda repo, name, **kw: self.out / "hf" / name
+        self.assertEqual(publish.sync_hub(api, self.dataset, True), "abc")
+        publish.check_private_hub(api, self.dataset, "abc")
+        self.assertTrue(all(c.kwargs["revision"] == "abc" and c.kwargs["force_download"]
+                            for c in api.hf_hub_download.call_args_list))
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            publish.check_private_hub(api, {"README.md": b"wrong"}, "abc")
+        with self.assertRaisesRegex(ValueError, "revision changed"):
+            publish.check_private_hub(api, self.dataset, "other")
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            publish.sync_hub(api, self.dataset)
+        info.private = False
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            publish.sync_hub(api, self.dataset, True)
+        api.create_commit.assert_not_called()
+
+    def test_no_private_writes_on_push_or_missing_hub_verification(self):
+        env = {"DEO_PUBLISH": "private", "GITHUB_REF": "refs/heads/main",
+               "GITHUB_REPOSITORY": editions.REPO, "GITHUB_EVENT_NAME": "push"}
+        with patch.object(publish.os, "environ", env):
+            with self.assertRaisesRegex(ValueError, "manual"):
+                publish.check_main()
+            with (patch.object(publish, "OUT", self.out), patch.object(publish, "check_main"),
+                  patch.object(publish, "build", return_value=self.files),
+                  self.assertRaisesRegex(ValueError, "Hub verification")):
+                publish.publish("kaggle")
+
+    def test_private_trial_does_not_mutate_public_notebook(self):
+        api = Mock()
+        api.get_config_value.return_value = publish.OWNER
+        def verify(client, folder, private):
+            self.assertTrue(private)
+            meta = editions.read(folder / "kernel-metadata.json")
+            self.assertIs(meta["is_private"], True)
+            self.assertEqual(meta["id"], "solucience/deo-map-trial-dm-001")
+            self.assertEqual(editions.read(folder / "replay.ipynb"), self.notebook)
+        with patch.object(publish, "sync_notebook", side_effect=verify) as upload:
+            publish.sync_kaggle(api, [self.folder], private=True)
+            upload.assert_called_once()
+        self.assertEqual(editions.read(self.folder / "kernel-metadata.json"), self.meta)
 
     def test_kaggle_new_then_retry(self):
         from requests.exceptions import HTTPError
