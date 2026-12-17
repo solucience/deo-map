@@ -64,7 +64,10 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(flow["on"]["push"]["branches"], ["main"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish"]["default"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["rehearsal"]["default"])
-        self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish_dm003"]["default"])
+        for key in editions.SINGLES:
+            flag = "publish_" + key.lower().replace("-", "")
+            self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"][flag]["default"])
+            self.assertIn(f"inputs.{flag} && '{key}'", flow["jobs"]["editions"]["env"]["DEO_RECORD"])
         steps = flow["jobs"]["editions"]["steps"]
         gate = next(s for s in steps if s.get("id") == "gate")
         self.assertIn("!contains(github.event.head_commit.message, '[github-only]')", gate["env"]["REQUESTED"])
@@ -100,6 +103,35 @@ class PublicationTests(unittest.TestCase):
                     self.assertEqual(env["missing"], {(6, 0): 3, (4, 2): 2})
                     self.assertEqual(env["direct_correct"], 48)
 
+    def test_earlier_editions_replay_without_cross_record_data(self):
+        for key, count in (("DM-001", 3), ("DM-002", 8)):
+            with self.subTest(key=key):
+                files = editions.build(key)
+                self.assertEqual(len(files), 6)
+                record = json.loads(files["hf/records.jsonl"])
+                self.assertEqual(record["id"], key)
+                controls = [json.loads(line) for line in files["hf/controls.jsonl"].splitlines()]
+                self.assertEqual(len(controls), count)
+                body = files[f"kaggle/{key}/replay.ipynb"]
+                for doc in (files["hf/README.md"], body):
+                    self.assertIn(editions.SINGLES[key].encode(), doc)
+                    for other in editions.SINGLES.keys() - {key}:
+                        self.assertNotIn(other.encode(), doc)
+                env = {}
+                with redirect_stdout(io.StringIO()):
+                    for cell in json.loads(body)["cells"]:
+                        if cell["cell_type"] == "code":
+                            exec(cell["source"], env)
+                results = env["rows"] + env.get("histories", [])
+                self.assertEqual(len(results), count)
+                for case, row in zip(controls, results, strict=True):
+                    self.assertEqual(case["id"], key)
+                    self.assertEqual(case["map_sha256"], record["map_sha256"])
+                    self.assertEqual(case["reuse_action"], row.get("action", "NOT_SCORED"))
+                    values = {**json.loads(case["input_json"]), **json.loads(case["observed_json"])}
+                    self.assertEqual({k: values[k] for k in row if k != "action"},
+                                     {k: v for k, v in row.items() if k != "action"})
+
     def test_standalone_edition_replays_only_dm003(self):
         files = editions.build("DM-003")
         self.assertEqual(len(files), 6)
@@ -120,7 +152,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(env["rows"], json.loads((editions.ROOT / "records/DM-003/map.json")
                          .read_text("utf-8"))["branch"]["expected"])
         with self.assertRaisesRegex(ValueError, "unknown standalone"):
-            editions.build("DM-001")
+            editions.build("DM-999")
 
     def test_single_publication_is_manual_and_bound_to_hub_digest(self):
         env = {"GITHUB_REPOSITORY": editions.REPO, "GITHUB_REF": "refs/heads/main",

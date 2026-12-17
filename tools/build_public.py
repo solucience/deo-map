@@ -13,7 +13,11 @@ REPO = "solucience/deo-map"
 GITHUB = f"https://github.com/{REPO}"
 DATASET = "SOLUCIENCE/deo-map"
 HUB = f"https://huggingface.co/datasets/{DATASET}"
-SINGLES = {"DM-003": "SOLUCIENCE/deo-map-003"}
+SINGLES = {
+    "DM-001": "SOLUCIENCE/deo-map-001",
+    "DM-002": "SOLUCIENCE/deo-map-002",
+    "DM-003": "SOLUCIENCE/deo-map-003",
+}
 OUT = ROOT / "dist-public"
 CREDIT = ("OpenAI Codex conducted this exploratory study from the Dynamic Equilibrium "
           "Operation (DEO) perspective. The separate AI critique is internal, not external peer review.")
@@ -108,7 +112,37 @@ def dataset_card(records, cases, dataset=DATASET):
                       for row in records)
     title = "DEO MAP: Mathematical Strategy Transitions"
     heading = "DEO MAP: What can you reuse when assumptions change?"
-    if dataset == SINGLES["DM-003"]:
+    notes = """For DM-003, read errors in B-ever, A-first order.
+Divide frozen transfer errors by transfer_paths minus abstain. The direct read of both
+flags covers all transfer paths."""
+    if dataset == SINGLES["DM-001"]:
+        title = "DEO MAP 001: Same Count, Different Rank"
+        heading = "DEO MAP: Can equal candidate counts hide a loss of rank?"
+        tasks += """
+
+Keep three assignments. Can you still reuse a rank-three result? For v, b, u
+modulo 3, fix c = v - b and a second readout d. Evaluate the rows (1, y, y^2)
+with y = 27v using representatives v = 0, 1, 2. Each control checks all nine
+(c, d) pairs. With d = v - u over the rationals, the three labels are distinct.
+Change d to v + b or evaluate the original rows over F3 and the rank falls to one.
+The assignment count alone misses both changes."""
+        notes = "REUSE means rank three for these rows in the specified field only."
+    elif dataset == SINGLES["DM-002"]:
+        title = "DEO MAP 002: Same Endpoint, Different Histories"
+        heading = "DEO MAP: Which hidden digit must a checkpoint retain?"
+        tasks += """
+
+The five one-step controls enumerate 729 upper unitriangular matrices modulo 9.
+Observe a coset, then multiply on the right by e. Keeping the upper ternary
+digit of the first coordinate makes the next observation unique; keeping the
+second does not. Switching to left multiplication changes the answer again.
+
+Three more controls compare two four-move loops modulo p^2 for p = 2, 3, 5.
+Both return to the exact start. At p = 3 the straight loop admits three observed
+histories per starting coset and the turning loop nine. The endpoint alone
+does not tell you how many paths the checkpoint needs to distinguish."""
+        notes = "REUSE concerns the next observation only. Path counts are not verdicts."
+    elif dataset == SINGLES["DM-003"]:
         title = "DEO MAP 003: Checkpoint Memory for Late Questions"
         heading = "DEO MAP: What must a checkpoint remember?"
         tasks += """
@@ -123,6 +157,7 @@ three-move case replace +2 with +6 and freeze the original lookup table.
 Two unseen endpoint/code keys affect five paths. Reading both stored flags
 directly or removing the endpoint from the lookup recovers all 48 paths.
 Scores come from synthetic enumeration, not a held-out model benchmark."""
+    record_count = "1 row" if dataset in (SINGLES["DM-001"], SINGLES["DM-002"]) else f"{len(records)} rows"
     return f"""---
 pretty_name: "{title}"
 language:
@@ -150,16 +185,14 @@ configs:
 
 {tasks}
 
-**records** ({len(records)} rows) connects the source's origin, bottleneck and transition
+**records** ({record_count}) connects the source's origin, bottleneck and transition
 to DEO's residual question, control, decision and untested forecast. Follow record_url
 for the exact scope, conditions and forecast criteria. **controls** ({len(cases)} rows)
 contains designed finite contrasts, not independent samples or model scores.
 
 Join by id, revision and map_sha256. Parse input_json and observed_json as JSON objects.
 REUSE and REOPEN refer only to the specified target. NOT_SCORED reports measurements
-without turning them into a verdict. For DM-003, read errors in B-ever, A-first order.
-Divide frozen transfer errors by transfer_paths minus abstain. The direct read of both
-flags covers all transfer paths. The test split includes answers.
+without turning them into a verdict. {notes} The test split includes answers.
 These examples do not certify the source papers or predict real agent behavior.
 
 ```python

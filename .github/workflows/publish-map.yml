@@ -18,6 +18,14 @@ name: DEO MAP editions
         description: Verify private Hub files and run private Kaggle trials only
         type: boolean
         default: false
+      publish_dm001:
+        description: Publish ONLY DM-001 to the separate public dataset and its Kaggle notebook
+        type: boolean
+        default: false
+      publish_dm002:
+        description: Publish ONLY DM-002 to the separate public dataset and its Kaggle notebook
+        type: boolean
+        default: false
       publish_dm003:
         description: Publish ONLY DM-003 to the separate public dataset and its Kaggle notebook
         type: boolean
@@ -37,6 +45,7 @@ jobs:
     timeout-minutes: 35
     env:
       DEO_PUBLISH: ${{ vars.DEO_PUBLISH }}
+      DEO_RECORD: ${{ inputs.publish_dm001 && 'DM-001' || inputs.publish_dm002 && 'DM-002' || inputs.publish_dm003 && 'DM-003' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,9 +56,13 @@ jobs:
           python-version: '3.13'
       - name: Build reviewed material and run offline tests
         env:
-          SINGLE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_dm003 && 'DM-003' || '' }}
+          MULTIPLE: ${{ (inputs.publish_dm001 && inputs.publish_dm002) || (inputs.publish_dm003 && (inputs.publish_dm001 || inputs.publish_dm002)) }}
         run: |
-          DEO_RECORD="$SINGLE" python -B tools/build_public.py
+          if [[ "$MULTIPLE" == true ]]; then
+            echo "::error::Select only one standalone edition per run."
+            exit 1
+          fi
+          python -B tools/build_public.py
           python -m pip install -r tools/requirements-publish.txt
           # Kaggle prints login instructions on import without a token; keep import errors on stderr.
           python -B -c "from kaggle import api; from huggingface_hub import HfApi" > /dev/null
@@ -68,15 +81,13 @@ jobs:
         env:
           REQUESTED: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[github-only]')) || inputs.publish }}
           REHEARSAL: ${{ inputs.rehearsal }}
-          SINGLE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_dm003 }}
           HAS_HF: ${{ secrets.HF_TOKEN != '' }}
           HAS_KAGGLE: ${{ secrets.KAGGLE_API_TOKEN != '' }}
         run: |
-          if [[ "$SINGLE" == true && ( "$REQUESTED" == true || "$REHEARSAL" == true ) ]]; then
+          if [[ -n "$DEO_RECORD" && ( "$REQUESTED" == true || "$REHEARSAL" == true ) ]]; then
             echo "::error::Do not combine a single public edition with other modes."
             exit 1
-          elif [[ "$SINGLE" == true ]]; then
-            echo "DEO_RECORD=DM-003" >> "$GITHUB_ENV"
+          elif [[ -n "$DEO_RECORD" ]]; then
             echo "DEO_PUBLISH=single" >> "$GITHUB_ENV"
           elif [[ "$REHEARSAL" == true && "$REQUESTED" == true ]]; then
             echo "::error::Choose only one destination."
