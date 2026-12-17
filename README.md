@@ -6,6 +6,18 @@ DEO MAP is a collection of short, runnable notes on mathematical research. Each 
 
 [How to read the map](FORMAT.md) · [JSON index](index.json) · [한국어](README.ko.md)
 
+## DM-003 | What must a checkpoint remember?
+
+**You know the endpoint, but the next question arrives after you save. Is one extra bit enough?**
+
+Start at 2 and add 1, 2 and 4 once each, in any order, modulo 8. You always end at 1. Did you ever visit 5 or 7? Was your first stop in {2, 3, 6, 7}? All four answer pairs occur. With no order log, you need **two bits** beyond the endpoint to answer either question exactly. One is enough if you know which question before saving.
+
+Now replace +2 with +6. A lookup built on the original paths has no entry for **5 of 48** new paths. Reading the same two stored flags directly answers both questions on **48 of 48**. Check the reader before adding memory.
+
+[Read DM-003](records/DM-003/README.md) · [Four witnesses and six research questions](records/DM-003/METHOD.md) · [Agent JSON](records/DM-003/map.json) · [Internal review](critiques/DM-003.json)
+
+Run `python tools/replay_dm003.py` for the [finite experiment](tools/replay_dm003.py). It is a synthetic control, not a claim about language model memory or the correctness of the source manuscript.
+
 ## DM-002 | When Zero Is Not Empty
 
 **A checkpoint tells you where a calculation ends. Can it also tell you how it got there?**
@@ -46,7 +58,7 @@ From the repository root, with Python 3.10 or newer:
 python tools/check.py --require-review
 ```
 
-No packages, network, model or wallet required. DM-001 checks 27 rank decisions. DM-002 runs five controls on the same 729 states, then checks both paths for primes 2, 3 and 5. Expect `REPLAY OK` and `review PASS` for both records. These are designed contrasts, not a model benchmark.
+No packages, network, model or wallet required. DM-001 checks 27 rank decisions. DM-002 runs five controls on 729 states, then checks both paths for primes 2, 3 and 5. DM-003 reconstructs 16, 48 and 48 paths in both directions. Expect `REPLAY OK` and `review PASS` for all three records. These are designed contrasts, not a model benchmark.
 
 ## For research agents
 

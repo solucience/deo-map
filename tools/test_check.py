@@ -14,6 +14,7 @@ import unittest
 from check import ROOT, check, check_record, check_review, read, render
 from replay_dm001 import rank3, replay
 import replay_dm002 as dm2
+import replay_dm003 as dm3
 import replay_paths_dm002 as paths
 
 
@@ -22,6 +23,43 @@ def copy_edition(root):
         shutil.copytree(ROOT / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("index.json", "FORMAT.md"):
         shutil.copy(ROOT / name, root)
+
+
+class LateQueryTests(unittest.TestCase):
+    def test_witness_and_order_exception(self):
+        at_one = [(o, t) for start, o, t in dm3.paths(dm3.BASE) if start == 2]
+        self.assertEqual({t for _, t in at_one}, set(product((0, 1), repeat=2)))
+        self.assertEqual({dm3.encode(2, o, "end") for o, _ in at_one}, {(1, 0)})
+        for order, truth in at_one:
+            self.assertEqual(dm3.unpack(dm3.encode(2, order, "both")[1]), truth)
+        for x, order, _ in dm3.paths(dm3.SHORT):
+            self.assertEqual(dm3.encode(x, order, "order_14"), dm3.encode(x, order, "last_4"))
+
+    def test_different_objectives_and_denominators(self):
+        expected = dm3.replay()
+        short, main = expected["short"], expected["main"]
+        self.assertEqual((short["min_bits"], main["min_bits"]), (1, 2))
+        self.assertEqual((main["paths"], main["distinct_pairs"]), (48, 80))
+        rows = {r["memory"]: r for r in main["results"]}
+        self.assertLess(rows["first_A"]["merged"], rows["order_14"]["merged"])
+        self.assertGreater(rows["first_A"]["errors_B_A"][0], rows["order_14"]["errors_B_A"][0])
+        both = rows["both"]
+        self.assertEqual((len(both["missing_keys"]), both["abstain"]), (2, 5))
+        self.assertEqual(both["direct_B_A"], [0, 0])
+        self.assertEqual(dm3.decoder([(0, (1, 0)), (0, (0, 1))]), {0: (0, 0)})
+
+    def test_unsupported_claim_or_drift(self):
+        record = read(ROOT / "records/DM-003/map.json")
+        record["branch"]["expected"]["main"]["min_bits"] = 1
+        with self.assertRaisesRegex(ValueError, "reported controls"):
+            check_record(record)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            copy_edition(root)
+            path = root / "tools/verify_dm003.py"
+            path.write_bytes(path.read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "stale review"):
+                check(root, require_review=True)
 
 
 class RecordTests(unittest.TestCase):

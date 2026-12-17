@@ -11,6 +11,8 @@ import sys
 import replay_dm001
 import replay_dm002
 import replay_paths_dm002
+import replay_dm003
+import verify_dm003
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMAT = "deo-map/0.1"
@@ -20,11 +22,16 @@ SOURCES = {
     "DM-002": ("The-abc-conjecture",
                "107a60261f60a2e39ff4b4d6e007b571ad4a49a0401e7a17bc237d619539a4a7"),
 }
+SOURCES["DM-003"] = SOURCES["DM-002"]
 SOURCE_BASE = "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/"
 DM002_REVIEW_FILES = (
     "records/DM-002/map.json", "records/DM-002/README.md",
     "records/DM-002/METHOD.md", "records/DM-002/PATHS.md",
     "tools/replay_dm002.py", "tools/replay_paths_dm002.py",
+)
+DM003_REVIEW_FILES = (
+    "records/DM-003/map.json", "records/DM-003/README.md", "records/DM-003/METHOD.md",
+    "tools/replay_dm003.py", "tools/verify_dm003.py",
 )
 
 
@@ -51,6 +58,21 @@ def read(path):
 
 def comparison(m):
     b = m["branch"]
+    if m["id"] == "DM-003":
+        main = b["expected"]["main"]
+        rows = "\n".join(
+            f"| {r['memory']} | {r['bits']} | {r['merged']} | {r['errors_B_A'][0]} | {r['errors_B_A'][1]} |"
+            for r in main["results"]
+        )
+        return f"""At p = 2, A = X₁⁴ and B = X₀⁴X₂ have the same two formal weights (8, 8). Evaluated on the low-to-high bits of a residue, A reads its middle bit and B tests its low and high bits together.
+
+**Try it.** Start at 2. Add 1, 2 and 4 once each in any order, modulo 8. Every order ends at 1. Did you ever visit 5 or 7? Was your first stop in {{2, 3, 6, 7}}? All four answer pairs occur. [See the four paths and how the question evolved](METHOD.md).
+
+| Memory beyond endpoint | Bits | False merges / {main['distinct_pairs']} | B-ever errors / {main['paths']} | A-first errors / {main['paths']} |
+| --- | ---: | ---: | ---: | ---: |
+{rows}
+
+False merges count unordered pairs with equal endpoints and different answer pairs that share the same code. Errors are minimum counts per question on the enumerated paths. No one-bit choice here is best on both questions."""
     if m["id"] == "DM-002":
         rows = "\n".join(
             f"| {r['move']} | {r['extra']} | {r['keys']} | {r['next_per_key']} | {r['action']} |"
@@ -75,6 +97,8 @@ def render(m):
     s, b, d, p = (m[k] for k in ("source", "branch", "decision", "prediction"))
     note = ("PSR-002 is a separate example, not a rank service." if m["id"] == "DM-001"
             else "PSR-002 tests proof reuse, not cosets.")
+    if m["id"] == "DM-003":
+        note = "PSR-002 is a separate proof-reuse example. OpenAI Codex conducted this DEO study; the separate AI critique is internal, not external peer review."
     return f"""# {m['title']}
 
 [DEO MAP](../../README.md) · {m['id']} r{m['revision']} · {m['recorded_on']} · [JSON](map.json) · [Review](../../critiques/{m['id']}.json)
@@ -132,7 +156,11 @@ def check_record(m):
     fields(p, "claim start through eligible hit miss unobserved")
     require(p["status"] == "UNTESTED", "evaluation belongs in a separate record")
     require(date.fromisoformat(p["through"]) > date.fromisoformat(m["recorded_on"]), "bad horizon")
-    if m["id"] == "DM-002":
+    if m["id"] == "DM-003":
+        rows = replay_dm003.replay()
+        verify_dm003.verify(rows)
+        result = "16/48/48 paths; 1 -> 2 bits; frozen lookup 43/48 covered, direct flags 48/48 correct"
+    elif m["id"] == "DM-002":
         rows = replay_dm002.replay()
         paths = b["paths"]
         fields(paths, "scope A straight turn")
@@ -191,6 +219,11 @@ def check(root=ROOT, require_review=False):
         m = read(path)
         require(m["id"] == i and m["revision"] == entry["revision"], "index revision mismatch")
         result = check_record(m)
+        if i == "DM-003":
+            require(entry.get("method") == "records/DM-003/METHOD.md"
+                    and (root / entry["method"]).is_file()
+                    and {"query_family", "move_set", "bit_semantics", "decoder_rule"} <=
+                    set(entry.get("cache_key_fields", [])), "missing DM-003 method or cache conditions")
         if i == "DM-002":
             for name in ("METHOD.md", "PATHS.md"):
                 require((path.parent / name).is_file(), f"missing DM-002 {name}")
@@ -200,11 +233,12 @@ def check(root=ROOT, require_review=False):
         require((root / entry["card"]).read_text(encoding="utf-8") == render(m), "stale card")
         review = read(root / entry["review"])
         status = check_review(review, sha256(path.read_bytes()).hexdigest(), m)
-        if i == "DM-002" and status == "PASS":
+        manifest = {"DM-002": DM002_REVIEW_FILES, "DM-003": DM003_REVIEW_FILES}.get(i)
+        if manifest and status == "PASS":
             expected = review.get("reviewed_files_sha256")
-            require(isinstance(expected, dict) and set(expected) == set(DM002_REVIEW_FILES),
-                    "incomplete DM-002 review manifest")
-            for name in DM002_REVIEW_FILES:
+            require(isinstance(expected, dict) and set(expected) == set(manifest),
+                    f"incomplete {i} review manifest")
+            for name in manifest:
                 require(sha256((root / name).read_bytes()).hexdigest() == expected[name],
                         f"stale review: {name} changed")
         print(f"{i} | REPLAY OK | {result} | review {status} | forecast {m['prediction']['status']}")

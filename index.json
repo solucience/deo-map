@@ -27,6 +27,19 @@
       "record": "records/DM-002/map.json",
       "card": "records/DM-002/README.md",
       "review": "critiques/DM-002.json"
+    },
+    {
+      "id": "DM-003",
+      "revision": 2,
+      "task": "How much memory is needed when the checkpoint question is chosen after saving?",
+      "method": "records/DM-003/METHOD.md",
+      "cache_key_fields": [
+        "record_revision", "modulus", "move_set", "allowed_orders", "query_family",
+        "order_visibility", "bit_semantics", "decoder_rule", "endpoint", "stored_code"
+      ],
+      "record": "records/DM-003/map.json",
+      "card": "records/DM-003/README.md",
+      "review": "critiques/DM-003.json"
     }
   ]
 }

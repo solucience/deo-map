@@ -45,6 +45,13 @@ class PublicationTests(unittest.TestCase):
             if record["id"] == "DM-002":
                 self.assertEqual([c["reuse_action"] for c in rows if c["kind"] == "path"],
                                  ["NOT_SCORED"] * 3)
+            if record["id"] == "DM-003":
+                self.assertEqual(len(rows), 12)
+                self.assertTrue(all(c["reuse_action"] == "NOT_SCORED" for c in rows))
+                both = next(c for c in rows if c["case_id"].endswith("-main-both"))
+                obs = json.loads(both["observed_json"])
+                self.assertEqual((obs["transfer_paths"], obs["abstain"], obs["direct_B_A"]),
+                                 (48, 5, [0, 0]))
 
     def test_workflow_and_dataset_configs(self):
         import yaml
@@ -58,6 +65,8 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish"]["default"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["rehearsal"]["default"])
         steps = flow["jobs"]["editions"]["steps"]
+        gate = next(s for s in steps if s.get("id") == "gate")
+        self.assertIn("!contains(github.event.head_commit.message, '[github-only]')", gate["env"]["REQUESTED"])
         self.assertEqual(steps[-2]["id"], "hub")
         self.assertIn("steps.hub.outcome == 'success'", steps[-1]["if"])
         self.assertEqual(set(steps[-2]["env"]), {"HF_TOKEN"})
@@ -86,6 +95,9 @@ class PublicationTests(unittest.TestCase):
                     self.assertEqual(len(env["outputs"]), 3)
                     exec(codes[-1].replace("steps = (2, 4)", "steps = (1, 4)"), env)
                     self.assertEqual(len(env["outputs"]), 1)
+                if folder.name == "DM-003":
+                    self.assertEqual(env["missing"], {(6, 0): 3, (4, 2): 2})
+                    self.assertEqual(env["direct_correct"], 48)
 
     def test_review_required(self):
         with patch.object(editions, "check", side_effect=ValueError("hold")) as review:

@@ -1,0 +1,148 @@
+{
+  "format": "deo-map/0.1",
+  "id": "DM-003",
+  "revision": 2,
+  "recorded_on": "2026-12-17",
+  "title": "Same Degree, Same Energy: What Must a Checkpoint Remember?",
+  "answer": "For these two late questions, the minimum extra fixed-width storage beyond the exact endpoint is one bit for all orders of {+1,+4}, two for all orders of {+1,+2,+4} modulo 8. No order log is available. Three moves alone do not force two bits.",
+  "source": {
+    "title": "OpenAI, The abc conjecture",
+    "url": "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-abc-conjecture-December-11-2026/build/main.tex",
+    "sha256": "107a60261f60a2e39ff4b4d6e007b571ad4a49a0401e7a17bc237d619539a4a7",
+    "locator": "Formal weights: lines 744-747; Degree and energy and Substitution (interface:energy): 882-894; integer map: 920-923. Line numbers refer to the pinned TeX file."
+  },
+  "origin": "Track the contribution of higher Witt slots in formal monomials.",
+  "bottleneck": "Weighted degree alone does not record which slots contribute.",
+  "transition": "The source adds a slot-weighted energy and controls its upper bound under the stated substitutions. It does not claim a unique representation.",
+  "residual": "If even both weights coincide, which intermediate observations must survive a checkpoint?",
+  "branch": {
+    "setup": "DEO synthetic control: all eight starts, each move used once, uniform permutations. After storage, ask whether B was ever true (including both endpoints) or A was true after move one. The decoder knows the move set and reads only the endpoint and code.",
+    "alternative": "Replace +2 by +6. With both answers stored, a frozen (endpoint, code) lookup misses two keys covering five of 48 paths. A frozen table keyed only by code and direct unpacking each recover all 48. With {+2,+4,+6} one bit suffices for both queries. See the additional controls in the method.",
+    "scope": "Formal three-slot weights and two explicitly defined path queries only. Not an abc proof test, agent benchmark, general compression claim or priority claim.",
+    "definitions": {
+      "A": "X1^4; on bits the middle bit",
+      "B": "X0^4 X2; on bits the low AND high bit",
+      "errors_B_A": "Two single-query minimum error counts at the given key on the enumerated population, with ties decoded as zero.",
+      "merged": "Unordered pairs with the same endpoint but distinct (B-ever,A-first) answers and identical retained keys, out of distinct_pairs.",
+      "transfer_B_A": "Wrong B,A counts on covered paths under frozen main lookups. Divide by transfer_paths minus abstain.",
+      "direct_B_A": "Wrong B,A counts over all transfer paths by unpacking stored answer bits.",
+      "code": "both = B_ever + 2*A_first; order_14 = 1 if +1 precedes +4; last_4 = 1 if +4 is last.",
+      "countercontrols": "even_first_A: all orders of +2,+4,+6 with the first A flag. last_two_order_14: +2 last on the main set with the relative order bit. Both report B,A errors. flags_only uses a frozen code-only table. terminal_one_bit optimizes over all binary partitions of completed paths per endpoint; not a streaming construction."
+    },
+    "expected": {
+      "collision": {
+        "D": 8,
+        "E": 8,
+        "A": [
+          0,
+          4,
+          0
+        ],
+        "B": [
+          4,
+          0,
+          1
+        ]
+      },
+      "short": {
+        "moves": [
+          1,
+          4
+        ],
+        "paths": 16,
+        "distinct_pairs": 6,
+        "signatures_by_end": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1
+        ],
+        "min_bits": 1,
+        "results": [
+          {"memory":"end","bits":0,"merged":6,"errors_B_A":[4,4]},
+          {"memory":"ever_B","bits":1,"merged":2,"errors_B_A":[0,2]},
+          {"memory":"first_A","bits":1,"merged":2,"errors_B_A":[2,0]},
+          {"memory":"order_14","bits":1,"merged":0,"errors_B_A":[0,0]},
+          {"memory":"last_4","bits":1,"merged":0,"errors_B_A":[0,0]},
+          {"memory":"both","bits":2,"merged":0,"errors_B_A":[0,0]}
+        ]
+      },
+      "main": {
+        "moves": [
+          1,
+          2,
+          4
+        ],
+        "paths": 48,
+        "distinct_pairs": 80,
+        "signatures_by_end": [
+          3,
+          4,
+          3,
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "min_bits": 2,
+        "results": [
+          {"memory":"end","bits":0,"merged":80,"errors_B_A":[10,16],"transfer_B_A":[18,16],"abstain":0},
+          {"memory":"ever_B","bits":1,"merged":46,"errors_B_A":[0,15],"transfer_B_A":[0,19],"abstain":5},
+          {"memory":"first_A","bits":1,"merged":16,"errors_B_A":[8,0],"transfer_B_A":[20,0],"abstain":0},
+          {"memory":"order_14","bits":1,"merged":27,"errors_B_A":[2,12],"transfer_B_A":[12,12],"abstain":0},
+          {"memory":"last_4","bits":1,"merged":39,"errors_B_A":[6,16],"transfer_B_A":[12,16],"abstain":0},
+          {"memory":"both","bits":2,"merged":0,"errors_B_A":[0,0],"transfer_B_A":[0,0],"abstain":5,"missing_keys":[{"end":4,"code":2,"paths":2},{"end":6,"code":0,"paths":3}],"direct_B_A":[0,0]}
+        ]
+      },
+      "transfer_moves": [
+        1,
+        4,
+        6
+      ],
+      "transfer_paths": 48,
+      "countercontrols": {
+        "even_first_A": [
+          0,
+          0
+        ],
+        "last_two_order_14": [
+          0,
+          0
+        ],
+        "flags_only": {
+          "keys": 4,
+          "covered": 48,
+          "errors_B_A": [
+            0,
+            0
+          ]
+        },
+        "terminal_one_bit": {
+          "min_merged": 13,
+          "min_sum_errors": 7
+        }
+      }
+    }
+  },
+  "decision": {
+    "target": "For {+1,+2,+4} with all orders possible and no order log, save one flag for either specified question known in advance. For a late choice, save both flags; read directly or use a code-only table.",
+    "recheck": "Reopen if query, order visibility, state observation, bit semantics or move set changes; don't equate an unseen lookup key with missing information.",
+    "follow_up": "https://deomath.org/library/post-solution-research",
+    "reference": "https://deomath.org/library/post-solution-research/reference.json"
+  },
+  "prediction": {
+    "status": "UNTESTED",
+    "claim": "Conditional on at least one eligible paper and a complete search, an independent study will prove a strict increase in exact terminal storage for a query chosen after encoding. No eligible paper means UNTESTED.",
+    "start": "From the first full UTC day after public release of DM-003 through",
+    "through": "2027-06-30",
+    "eligible": "Use arXiv v1 UTC submission dates, primary or cross-listed cs.DS; require both substrings 'streaming' and 'quer' in the combined title and abstract, case-insensitive. Include comparisons of exact deterministic fixed-width terminal codes for fixed vs deferred queries with the same inputs and side information. Exclude DEO participants and disclosed DEO use. Log v1 IDs, exclusions and passages.",
+    "hit": "Only after closing the window, and subject to the UNTESTED overrides: at least one eligible paper proves that the deferred family's minimum worst-case terminal bits exceed the largest single-query minimum. Peak working memory is not terminal storage.",
+    "miss": "Complete search with eligible papers but no qualifying proof.",
+    "unobserved": "Takes precedence over HIT and MISS: no public window, incomplete coverage, no eligible paper or unresolved independence for a potential match."
+  }
+}

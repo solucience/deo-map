@@ -1,0 +1,46 @@
+{
+  "id": "DM-003",
+  "revision": 2,
+  "map_sha256": "540357334fbe6dc6e837d45572e5fc9139d4a7d661725113fba4a1d7e276cb68",
+  "first_verdict": "REVISE",
+  "first_map_sha256": "065ac0c4544cda4306108f5145ef632ef6d76e5416599cf8fca5b330208e5872",
+  "reviewer": "Separate Codex critique session; internal AI review, not external peer review",
+  "findings": [
+    {
+      "objection": "The original source references used extracted-text line numbers rather than the pinned TeX lines.",
+      "response": "Corrected the TeX locations for formal weights, the energy substitution lemma and the integer map. The collision motivates our questions; it is not the reason for the storage bound.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "Three moves alone need not require two bits.",
+      "response": "State the exact move sets, order and decoder information. Replaying all orders of +2,+4,+6 or fixing +2 last in the main set gives separate one-bit controls.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "Five paths were confused with five distinct keys. Direct unpacking is not the only remedy.",
+      "response": "Report two missing endpoint/code keys with multiplicities two and three. A frozen code-only lookup also answers both queries on every shifted path.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "A fixed reader might be compared with weak one-bit alternatives.",
+      "response": "Report minima of 13 merged pairs and seven single-query errors over per-endpoint offline partitions. This is not a claim of optimal streaming performance.",
+      "state": "ADDRESSED"
+    },
+    {
+      "objection": "The original prediction left ambiguous eligibility and independence, and conflated terminal and working memory.",
+      "response": "Fix arXiv categories, UTC window, exact terminal-storage comparison and overriding UNTESTED conditions including no eligible paper and unresolved independence.",
+      "state": "ADDRESSED"
+    }
+  ],
+  "status": "PASS",
+  "reviewed_sha256": "540357334fbe6dc6e837d45572e5fc9139d4a7d661725113fba4a1d7e276cb68",
+  "reviewed_on": "2026-12-17",
+  "rationale": "The reviewer independently enumerated state sequences, checked the 112 paths and six codes, and verified the four witnesses. On r2, the reviewer independently confirmed both one-bit exceptions, 48/48 correct for the frozen code-only table, and the common minima across all 64 partitions per endpoint. The fixed-width claim depends on the specified questions, moves and decoder information. Review was not blind. No abc proof check, agent benchmark, or forecast evaluation.",
+  "reviewed_files_sha256": {
+    "records/DM-003/map.json": "540357334fbe6dc6e837d45572e5fc9139d4a7d661725113fba4a1d7e276cb68",
+    "records/DM-003/METHOD.md": "96e1c8a49a27c92e847b2cdea30bad15cccc97757aab2f3a13c84339c5a91392",
+    "records/DM-003/README.md": "d05cbe07372d3f4cee29a25bf4e7f4ac7f0752e128288d28666783fe6f3db427",
+    "tools/replay_dm003.py": "76f76e321e4a1ceaeb880e07875d16b6825311f4b2c1eafc6f11e84e7cdf7a5b",
+    "tools/verify_dm003.py": "3b54e190a679d283268de0edbaf0d9d65264b94754a3e378f61e603da6d062c5"
+  }
+}

@@ -60,7 +60,7 @@ jobs:
       - name: Check opt-in and credential availability
         id: gate
         env:
-          REQUESTED: ${{ github.event_name == 'push' || inputs.publish }}
+          REQUESTED: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[github-only]')) || inputs.publish }}
           REHEARSAL: ${{ inputs.rehearsal }}
           HAS_HF: ${{ secrets.HF_TOKEN != '' }}
           HAS_KAGGLE: ${{ secrets.KAGGLE_API_TOKEN != '' }}

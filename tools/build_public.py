@@ -20,6 +20,7 @@ EDITIONS = {
     "DM-001": ("DEO MAP 001 Same Count Different Rank", ["replay_dm001.py"]),
     "DM-002": ("DEO MAP 002 Same Endpoint Different Histories",
                ["replay_dm002.py", "replay_paths_dm002.py"]),
+    "DM-003": ("DEO MAP 003 What Must a Checkpoint Remember", ["replay_dm003.py"]),
 }
 
 
@@ -54,6 +55,27 @@ def descriptions(entry, m, revision):
 
 
 def controls(m, record):
+    if m["id"] == "DM-003":
+        branch = m["branch"]
+        expected = branch["expected"]
+        for kind in ("short", "main"):
+            sample = expected[kind]
+            for row in sample["results"]:
+                inputs = {"moves": sample["moves"], "memory": row["memory"], "bits": row["bits"],
+                          "modulus": 8, "queries": ["B_ever", "A_first"], "ties": 0}
+                observed = {k: v for k, v in row.items() if k not in ("memory", "bits")}
+                observed.update(paths=sample["paths"], distinct_pairs=sample["distinct_pairs"])
+                if kind == "main":
+                    inputs["transfer_moves"] = expected["transfer_moves"]
+                    observed["transfer_paths"] = expected["transfer_paths"]
+                yield {
+                    "case_id": f"{m['id']}-r{m['revision']}-{kind}-{row['memory']}",
+                    "id": m["id"], "revision": m["revision"], "kind": "checkpoint",
+                    "input_json": encoded(inputs), "observed_json": encoded(observed),
+                    "reuse_action": "NOT_SCORED", "scope": branch["scope"],
+                    "map_sha256": record["map_sha256"], "record_url": record["record_url"],
+                }
+        return
     for kind in ("expected", "paths"):
         part = m["branch"] if kind == "expected" else m["branch"].get("paths")
         if not part:
@@ -115,8 +137,10 @@ for the exact scope, conditions and forecast criteria. **controls** ({len(cases)
 contains designed finite contrasts, not independent samples or model scores.
 
 Join by id, revision and map_sha256. Parse input_json and observed_json as JSON objects.
-REUSE and REOPEN refer only to the specified target. NOT_SCORED reports path counts
-without turning them into a verdict. The test split includes answers.
+REUSE and REOPEN refer only to the specified target. NOT_SCORED reports measurements
+without turning them into a verdict. For DM-003, read errors in B-ever, A-first order.
+Divide frozen transfer errors by transfer_paths minus abstain. The direct read of both
+flags covers all transfer paths. The test split includes answers.
 These examples do not certify the source papers or predict real agent behavior.
 
 ```python
@@ -179,6 +203,22 @@ matrix = [(1, y, y*y) for y in labels]
 for modulus in (None, 3):
     print("Field:", "Q" if modulus is None else "F3", "Rank:", rank3(matrix, modulus))
 print("Mismatches across the fixed controls:", count_errors, "vs", label_errors)""")
+    elif m["id"] == "DM-003":
+        cell("markdown", """## Keep the bits, change the reader
+
+For each possible order of +1, +2, +4 modulo 8, store two flags:
+ever at 5 or 7 (including the start), and first stop at 2, 3, 6 or 7.
+Replace +2 by +6. Which endpoint/code pairs are absent from the original table?
+Count missing **paths**, not just keys. Then read the stored bits directly.
+Try changing the replacement to +3. Keep the target questions fixed.""")
+        cell("code", """from collections import Counter
+replacement = 6
+original = decoder(keyed(paths(BASE), "both"))
+shifted = keyed(paths((1, 4, replacement)), "both")
+missing = Counter(k for k, _ in shifted if k not in original)
+print("Unseen keys and their multiplicities:", missing)
+direct_correct = sum((code & 1, code >> 1) == truth for (_, code), truth in shifted)
+print("Correct answer pairs from the two flags:", direct_correct, "/", len(shifted))""")
     else:
         paths = b["paths"]
         cell("markdown", f"""## Same endpoint, different histories
