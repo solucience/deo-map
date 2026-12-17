@@ -12,6 +12,16 @@
 
 ## 게시 전 확인
 
+### DM-003 단독 공개
+
+Actions → DEO MAP editions → Run workflow에서 main을 선택하고 **publish_dm003만** 켠다. 전체 공개와 비공개 시험은 모두 끈다. 이 수동 실행은 누적 데이터셋 및 기존 자동화 설정을 바꾸지 않는다.
+
+- [Hugging Face 단독판](https://huggingface.co/datasets/SOLUCIENCE/deo-map-003)에는 해당 판의 연구 1건, 대조 12행, 안내와 라이선스만 올린다. 공개 리비전의 네 파일을 비로그인으로 다시 받아 로컬 바이트와 대조한다.
+- 그 대조와 산출물 지문이 맞아야 [Kaggle DM-003](https://www.kaggle.com/code/solucience/deo-map-003-what-must-a-checkpoint-remember)을 실행한다. 소유 목록을 확인한 뒤 기존 비공개 노트북은 변경하지 않는다. 완료 상태와 내려받은 셀을 대조한다.
+- 로컬 미리보기는 저장소 루트에서 `python -B -c "import sys; sys.path.insert(0, 'tools'); import build_public as b; b.write(b.build('DM-003'))"`로 생성한다. 새로 빌드한 대상만 검사한다. 서비스 메인넷 결제나 모델 호출은 필요 없다.
+
+### 누적판
+
 Git 전체 이력이 있는 체크아웃에서 실행한다. 재현과 파일 생성은 표준 라이브러리만 필요하다. 전체 게시 검사는 별도 가상환경의 Python 3.13을 기준으로 한다.
 
 ```powershell

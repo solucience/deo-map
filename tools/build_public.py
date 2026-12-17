@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -12,6 +13,7 @@ REPO = "solucience/deo-map"
 GITHUB = f"https://github.com/{REPO}"
 DATASET = "SOLUCIENCE/deo-map"
 HUB = f"https://huggingface.co/datasets/{DATASET}"
+SINGLES = {"DM-003": "SOLUCIENCE/deo-map-003"}
 OUT = ROOT / "dist-public"
 CREDIT = ("OpenAI Codex conducted this exploratory study from the Dynamic Equilibrium "
           "Operation (DEO) perspective. The separate AI critique is internal, not external peer review.")
@@ -101,11 +103,28 @@ def controls(m, record):
             }
 
 
-def dataset_card(records, cases):
+def dataset_card(records, cases, dataset=DATASET):
     tasks = "\n".join(f"- [{row['id']} r{row['revision']}: {row['task']}]({row['github']})"
                       for row in records)
+    title = "DEO MAP: Mathematical Strategy Transitions"
+    heading = "DEO MAP: What can you reuse when assumptions change?"
+    if dataset == SINGLES["DM-003"]:
+        title = "DEO MAP 003: Checkpoint Memory for Late Questions"
+        heading = "DEO MAP: What must a checkpoint remember?"
+        tasks += """
+
+Start at 2, add 1, 2 and 4 once each in any order modulo 8. You always finish
+at 1. Did you ever visit 5 or 7? Was the first stop in {2, 3, 6, 7}?
+All four answer pairs are possible. Without an order log, retaining either
+answer chosen in advance takes one bit. A late choice requires two.
+
+Try the 12 controls: six memory rules for each of two move sets. In the
+three-move case replace +2 with +6 and freeze the original lookup table.
+Two unseen endpoint/code keys affect five paths. Reading both stored flags
+directly or removing the endpoint from the lookup recovers all 48 paths.
+Scores come from synthetic enumeration, not a held-out model benchmark."""
     return f"""---
-pretty_name: "DEO MAP: Mathematical Strategy Transitions"
+pretty_name: "{title}"
 language:
 - en
 license: mit
@@ -127,7 +146,7 @@ configs:
     path: controls.jsonl
 ---
 
-# DEO MAP: What can you reuse when assumptions change?
+# {heading}
 
 {tasks}
 
@@ -145,7 +164,7 @@ These examples do not certify the source papers or predict real agent behavior.
 
 ```python
 from datasets import load_dataset
-for row in load_dataset("{DATASET}", "controls", split="test"):
+for row in load_dataset("{dataset}", "controls", split="test"):
     print(row["case_id"], row["input_json"], row["observed_json"])
 ```
 
@@ -155,7 +174,7 @@ for row in load_dataset("{DATASET}", "controls", split="test"):
 """
 
 
-def notebook(m, record, scripts):
+def notebook(m, record, scripts, hub=HUB):
     cells = []
 
     def cell(kind, body):
@@ -219,6 +238,10 @@ missing = Counter(k for k, _ in shifted if k not in original)
 print("Unseen keys and their multiplicities:", missing)
 direct_correct = sum((code & 1, code >> 1) == truth for (_, code), truth in shifted)
 print("Correct answer pairs from the two flags:", direct_correct, "/", len(shifted))""")
+        if hub != HUB:
+            cell("code", """print("Extra bits, short vs main:", rows['short']['min_bits'], rows['main']['min_bits'])
+print("Frozen lookup coverage:", len(shifted) - sum(missing.values()), "/", len(shifted))
+print("Code-only frozen table on the original +6 test:", rows['countercontrols']['flags_only'])""")
     else:
         paths = b["paths"]
         cell("markdown", f"""## Same endpoint, different histories
@@ -253,7 +276,7 @@ for output in sorted(outputs):
 **Counterexample.** {b['alternative']}
 
 [GitHub source]({record['github']}) · [Internal critique]({record['review_url']}) ·
-[Hugging Face dataset]({HUB}) · [Related task: changed proof assumptions]({record['related_task']})
+[Hugging Face dataset]({hub}) · [Related task: changed proof assumptions]({record['related_task']})
 
 {CREDIT}
 
@@ -264,12 +287,16 @@ Record SHA-256: `{record['map_sha256']}`
             "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}}}
 
 
-def build():
+def build(single=""):
+    require(not single or single in SINGLES, "unknown standalone edition")
+    dataset = SINGLES.get(single, DATASET)
     check(require_review=True)
     require(git("rev-parse", "--is-shallow-repository") == "false", "need full Git history")
     records, cases, files = [], [], {}
     for entry in read(ROOT / "index.json")["records"]:
         key = entry["id"]
+        if single and single != key:
+            continue
         require(key in EDITIONS, f"no reviewed notebook adapter for {key}")
         title, scripts = EDITIONS[key]
         # A new paper should not force a new Kaggle version for every earlier paper.
@@ -289,9 +316,11 @@ def build():
                 "dataset_sources": [], "competition_sources": [], "kernel_sources": []}
         base = f"kaggle/{key}/"
         files[base + "kernel-metadata.json"] = encoded(meta) + "\n"
-        files[base + "replay.ipynb"] = encoded(notebook(m, record, scripts)) + "\n"
+        hub = f"https://huggingface.co/datasets/{dataset}"
+        files[base + "replay.ipynb"] = encoded(notebook(m, record, scripts, hub)) + "\n"
 
-    files["hf/README.md"] = dataset_card(records, cases)
+    require(records and (not single or len(records) == 1), "missing or ambiguous record")
+    files["hf/README.md"] = dataset_card(records, cases, dataset)
     files["hf/LICENSE"] = (ROOT / "LICENSE").read_text(encoding="utf-8")
     files["hf/records.jsonl"] = lines(records)
     files["hf/controls.jsonl"] = lines(cases)
@@ -308,4 +337,4 @@ def write(files):
 
 
 if __name__ == "__main__":
-    write(build())
+    write(build(os.getenv("DEO_RECORD", "")))

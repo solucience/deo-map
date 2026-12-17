@@ -64,6 +64,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(flow["on"]["push"]["branches"], ["main"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish"]["default"])
         self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["rehearsal"]["default"])
+        self.assertFalse(flow["on"]["workflow_dispatch"]["inputs"]["publish_dm003"]["default"])
         steps = flow["jobs"]["editions"]["steps"]
         gate = next(s for s in steps if s.get("id") == "gate")
         self.assertIn("!contains(github.event.head_commit.message, '[github-only]')", gate["env"]["REQUESTED"])
@@ -98,6 +99,50 @@ class PublicationTests(unittest.TestCase):
                 if folder.name == "DM-003":
                     self.assertEqual(env["missing"], {(6, 0): 3, (4, 2): 2})
                     self.assertEqual(env["direct_correct"], 48)
+
+    def test_standalone_edition_replays_only_dm003(self):
+        files = editions.build("DM-003")
+        self.assertEqual(len(files), 6)
+        self.assertNotIn(b"DM-002", files["hf/records.jsonl"])
+        self.assertEqual(json.loads(files["hf/records.jsonl"])["id"], "DM-003")
+        rows = [json.loads(line) for line in files["hf/controls.jsonl"].splitlines()]
+        self.assertEqual(len(rows), 12)
+        self.assertTrue(all(row["id"] == "DM-003" for row in rows))
+        self.assertIn(b"SOLUCIENCE/deo-map-003", files["hf/README.md"])
+        body = files["kaggle/DM-003/replay.ipynb"]
+        self.assertIn(b"datasets/SOLUCIENCE/deo-map-003", body)
+        env = {}
+        with redirect_stdout(io.StringIO()):
+            for cell in json.loads(body)["cells"]:
+                if cell["cell_type"] == "code":
+                    exec(cell["source"], env)
+        self.assertEqual((env["direct_correct"], sum(env["missing"].values())), (48, 5))
+        self.assertEqual(env["rows"], json.loads((editions.ROOT / "records/DM-003/map.json")
+                         .read_text("utf-8"))["branch"]["expected"])
+        with self.assertRaisesRegex(ValueError, "unknown standalone"):
+            editions.build("DM-001")
+
+    def test_single_publication_is_manual_and_bound_to_hub_digest(self):
+        env = {"GITHUB_REPOSITORY": editions.REPO, "GITHUB_REF": "refs/heads/main",
+               "DEO_PUBLISH": "single", "DEO_RECORD": "DM-003", "GITHUB_EVENT_NAME": "push"}
+        with patch.object(publish.os, "environ", env):
+            with self.assertRaisesRegex(ValueError, "manual"):
+                publish.check_main()
+            with (patch.object(publish, "build", return_value=self.files), patch.object(publish, "OUT", self.out),
+                  patch.object(publish, "check_main"), patch.object(publish, "sync_kaggle") as sync,
+                  self.assertRaisesRegex(ValueError, "Hub verification missing")):
+                publish.publish("kaggle")
+            sync.assert_not_called()
+        api = Mock()
+        api.get_config_value.return_value = publish.OWNER
+        with self.assertRaisesRegex(ValueError, "wrong standalone"):
+            publish.sync_kaggle(api, [self.folder], single="DM-003")
+        folder = self.out / "kaggle/DM-003"
+        slug = editions.read(folder / "kernel-metadata.json")["id"]
+        api.kernels_list_with_response.return_value = NS(kernels=[NS(ref=slug, is_private=True)])
+        with self.assertRaisesRegex(ValueError, "private notebook"):
+            publish.sync_kaggle(api, [folder], single="DM-003")
+        api.kernels_push.assert_not_called()
 
     def test_review_required(self):
         with patch.object(editions, "check", side_effect=ValueError("hold")) as review:
