@@ -120,6 +120,25 @@ def wait_for_run(api, ref):
     raise TimeoutError(f"{ref}: execution still unconfirmed; do not resubmit blindly")
 
 
+def trial_exists(api, slug):
+    # A direct lookup of an unallocated Kaggle slug may give 403, not 404.
+    # Only use the owner's authenticated inventory for new, content-addressed trials.
+    token = None
+    for _ in range(100):
+        page = api.kernels_list_with_response(mine=True, page_size=100, page_token=token)
+        require(page and page.kernels is not None, "missing Kaggle inventory")
+        for entry in page.kernels:
+            require(entry and entry.ref, "incomplete Kaggle inventory")
+            if entry.ref.lower() == slug:
+                require(entry.is_private is True, "existing trial is not private")
+                return True
+        if not page.next_page_token:
+            return False
+        require(token != page.next_page_token, "Kaggle inventory stalled")
+        token = page.next_page_token
+    raise ValueError("incomplete Kaggle pagination")
+
+
 def sync_notebook(api, folder, private=False):
     from requests.exceptions import HTTPError
 
@@ -129,13 +148,16 @@ def sync_notebook(api, folder, private=False):
     slug = meta["id"]
     wanted = sources(read(folder / "replay.ipynb"))
     ref = slug
-    # Search results can lag a push; check this exact address before every write.
-    try:
-        previous = pull(api, slug, private)
-    except HTTPError as exc:
-        if exc.response is None or exc.response.status_code != 404:
-            raise
-        previous = None
+    if private:
+        previous = pull(api, slug, True) if trial_exists(api, slug) else None
+        require(previous is None or previous == wanted, "refusing to replace an existing trial")
+    else:
+        try:
+            previous = pull(api, slug)
+        except HTTPError as exc:
+            if exc.response is None or exc.response.status_code != 404:
+                raise
+            previous = None
     if previous is not None:
         require(GITHUB in previous[0][1] and "Record SHA-256:" in previous[-1][1],
                 f"{slug}: refusing to replace an unrelated notebook")
@@ -160,10 +182,12 @@ def sync_kaggle(api, folders, private=False):
         with tempfile.TemporaryDirectory() as work:
             trial = Path(work)
             meta = read(folder / "kernel-metadata.json")
-            meta.update(title="DEO MAP Trial " + folder.name,
-                        id=f"{OWNER}/deo-map-trial-{folder.name.lower()}", is_private=True)
+            body = (folder / "replay.ipynb").read_bytes()
+            suffix = sha256(body).hexdigest()[:12]
+            meta.update(title=f"DEO MAP Trial {folder.name} {suffix}",
+                        id=f"{OWNER}/deo-map-trial-{folder.name.lower()}-{suffix}", is_private=True)
             (trial / "kernel-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
-            (trial / "replay.ipynb").write_bytes((folder / "replay.ipynb").read_bytes())
+            (trial / "replay.ipynb").write_bytes(body)
             sync_notebook(api, trial, private=True)
 
 

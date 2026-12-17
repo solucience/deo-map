@@ -184,12 +184,42 @@ class PublicationTests(unittest.TestCase):
             self.assertTrue(private)
             meta = editions.read(folder / "kernel-metadata.json")
             self.assertIs(meta["is_private"], True)
-            self.assertEqual(meta["id"], "solucience/deo-map-trial-dm-001")
+            self.assertRegex(meta["id"], r"^solucience/deo-map-trial-dm-001-[0-9a-f]{12}$")
             self.assertEqual(editions.read(folder / "replay.ipynb"), self.notebook)
         with patch.object(publish, "sync_notebook", side_effect=verify) as upload:
             publish.sync_kaggle(api, [self.folder], private=True)
             upload.assert_called_once()
         self.assertEqual(editions.read(self.folder / "kernel-metadata.json"), self.meta)
+
+    def test_private_inventory_and_retry(self):
+        api = Mock()
+        api.get_config_value.return_value = "solucience"
+        api.kernels_status.return_value.status.name = "COMPLETE"
+        api.kernels_push.return_value = NS(error="", version_number=1)
+        empty = NS(kernels=[], next_page_token="")
+        api.kernels_list_with_response.return_value = empty
+        with (patch.object(publish, "pull", return_value=publish.sources(self.notebook)) as pull,
+              patch.object(publish, "check_main"), patch.object(publish, "report")):
+            publish.sync_kaggle(api, [self.folder], private=True)
+            slug = pull.call_args.args[1]
+            pull.assert_called_once_with(api, slug, True)
+            entry = NS(ref=slug, is_private=True)
+            found = NS(kernels=[entry], next_page_token="")
+            api.kernels_list_with_response.side_effect = [NS(kernels=[], next_page_token="more"), found]
+            publish.sync_kaggle(api, [self.folder], private=True)
+            api.kernels_list_with_response.assert_called_with(mine=True, page_size=100, page_token="more")
+            api.kernels_list_with_response.side_effect = None
+            api.kernels_list_with_response.return_value = found
+            pull.return_value = [("markdown", "other")]
+            with self.assertRaisesRegex(ValueError, "refusing"):
+                publish.sync_kaggle(api, [self.folder], private=True)
+            entry.is_private = False
+            with self.assertRaisesRegex(ValueError, "not private"):
+                publish.sync_kaggle(api, [self.folder], private=True)
+            api.kernels_list_with_response.side_effect = PermissionError
+            with self.assertRaises(PermissionError):
+                publish.sync_kaggle(api, [self.folder], private=True)
+            api.kernels_push.assert_called_once()
 
     def test_kaggle_new_then_retry(self):
         from requests.exceptions import HTTPError
