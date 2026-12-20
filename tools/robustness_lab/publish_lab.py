@@ -8,7 +8,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from build_lab import DATASET, HUB, REV, SLUG, build, require
+from build_lab import DATASET, HF_SITE, HUB, KAGGLE_SITE, REV, SITE, SLUG, build, require
 from check_lab import cells, test_tables
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -37,7 +37,12 @@ def publish_hub(files):
     existing = {s.rfilename for s in info.siblings} - {".gitattributes"}
     if existing:
         require(existing == set(files), "Unexpected Hub files; refusing to replace")
-        return check_hub(files, info.sha, DATASET)
+        if info.sha != "51523428636bfcd11c0773527ee262afa024d55f":
+            return check_hub(files, info.sha, DATASET)
+        # Only the outbound link in the original, byte-verified card may change.
+        old_card = files["README.md"].replace(HF_SITE.encode(), SITE.encode())
+        check_hub({**files, "README.md": old_card}, info.sha, DATASET)
+        files = {"README.md": files["README.md"]}
     guard()
     commit = api.create_commit(
         repo_id=DATASET, repo_type="dataset", parent_commit=info.sha,
@@ -66,9 +71,13 @@ def publish_kaggle(folder, notebook):
 
     require((api.get_config_value("username") or "").lower() == "solucience", "Wrong Kaggle owner")
     ref = SLUG
-    if owned_notebook(api, SLUG, False):
-        require(pull(api, SLUG) == cells(notebook), "Refusing to replace a different notebook")
-    else:
+    expected = cells(notebook)
+    exists = owned_notebook(api, SLUG, False)
+    remote = pull(api, SLUG) if exists else None
+    if remote != expected:
+        previous = [(kind, text.replace(KAGGLE_SITE, SITE) if kind == "markdown" else text)
+                    for kind, text in expected]
+        require(not exists or remote == previous, "Refusing to replace a different notebook")
         guard()
         result = api.kernels_push(str(folder), timeout="600")
         require(result and not result.error and result.version_number, "Kaggle push rejected")

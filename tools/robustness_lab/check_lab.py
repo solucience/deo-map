@@ -10,7 +10,7 @@ from pathlib import Path
 import nbformat
 import yaml
 
-from build_lab import LEDGER, build, require
+from build_lab import HF_SITE, KAGGLE_SITE, LEDGER, build, require
 from replay import replay
 
 
@@ -70,6 +70,9 @@ def test_build(source, output):
             baseline["gpu_token_delta"] == result["extra_tokens"] and
             baseline["gpu_elapsed_delta_seconds"] == result["extra_seconds"], "Baseline mismatch")
     notebook = json.loads(files["kaggle/replay.ipynb"])
+    require(files["hf/README.md"].count(HF_SITE.encode()) == 1, "Missing Hub attribution")
+    require([kind for kind, body in cells(notebook) if KAGGLE_SITE in body] == ["markdown"],
+            "Missing Kaggle markdown attribution")
     test_notebook(notebook, notebook)
     print("5 negative controls rejected;", result)
 

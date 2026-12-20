@@ -14,6 +14,8 @@ LEDGER = "research/aimo-interp/postmortem/evidence.json"
 LEDGER_HASH = "7d0770f3dc53a99c76fa9a7e8bfe901d5627eef69903d3cefee31740ba41a64b"
 MANIFEST_HASH = "4a06f4c85e453711c4fb94c625f29fa322cd3ab821105b0ac404b511dbe3be1c"
 SITE = "https://deomath.org/research/scope-trace-v04#robustness-lab"
+HF_SITE = SITE.replace("#", "?utm_source=huggingface#")
+KAGGLE_SITE = SITE.replace("#", "?utm_source=kaggle#")
 
 
 def require(ok, message):
@@ -135,7 +137,7 @@ run `python research/aimo-interp/postmortem/verify_evidence.py` in the pinned re
 [한국어 보고서]({SOURCE}/research/aimo-interp/postmortem/README_KR.md) |
 [Research trajectory]({SOURCE}/RESEARCH_TRAJECTORY.md) |
 [Evidence]({SOURCE}/{LEDGER}) |
-[Apply a bounded arithmetic check at DEOMATH.ORG]({SITE})
+[Apply a bounded arithmetic check at DEOMATH.ORG]({HF_SITE})
 
 GitHub source: `{REV}`. Evidence SHA-256: `{LEDGER_HASH}`.
 The MIT license in LICENSE covers replay code and its usage instructions only.
@@ -185,7 +187,7 @@ print("Four-model follow-up:", pilot[0]["status"], "(CPU protocol checks only)")
 The validation counts do not measure the accuracy of a downstream-use detector.
 Track corrections **and** damage on held-out cases. No historical GPU run was reproduced.
 
-[Research trajectory]({SOURCE}/RESEARCH_TRAJECTORY.md) · [한국어 회고]({SOURCE}/research/aimo-interp/postmortem/README_KR.md) · [Check your own integer totals with DEO Math]({SITE})
+[Research trajectory]({SOURCE}/RESEARCH_TRAJECTORY.md) · [한국어 회고]({SOURCE}/research/aimo-interp/postmortem/README_KR.md) · [Check your own integer totals with DEO Math]({KAGGLE_SITE})
 
 Source revision: `{REV}`
 
