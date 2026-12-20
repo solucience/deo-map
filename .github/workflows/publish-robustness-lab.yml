@@ -1,0 +1,63 @@
+name: DEO Robustness Lab editions
+
+'on':
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish signed-off GitHub snapshot 597d6aa to the public Hub dataset, then Kaggle
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deo-map-publication
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'solucience/deo-map' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: solucience/deo-robustness-lab
+          ref: 597d6aac6c0972362d399bbb2a32e23b0ab4fe87
+          path: lab-source
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Verify original evidence, generated tables, negative controls and notebook
+        run: |
+          python -m pip install -r tools/requirements-publish.txt
+          python -B tools/robustness_lab/check_lab.py lab-source lab-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: robustness-lab-597d6aa
+          path: lab-out/
+          retention-days: 7
+      - name: Confirm both publishers are configured
+        if: inputs.publish
+        env:
+          READY: ${{ secrets.HF_TOKEN != '' && secrets.KAGGLE_API_TOKEN != '' }}
+        run: test "$READY" = true
+      - name: Publish and anonymously verify the Hugging Face edition
+        id: hub
+        if: inputs.publish
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -B tools/robustness_lab/publish_lab.py hub
+      - name: Recheck Hub, run Kaggle on CPU, verify completion and all cells
+        if: inputs.publish && steps.hub.outcome == 'success'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          HF_REVISION: ${{ steps.hub.outputs.revision }}
+          VERIFIED: ${{ steps.hub.outputs.verified }}
+        run: python -B tools/robustness_lab/publish_lab.py kaggle
