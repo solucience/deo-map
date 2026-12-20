@@ -70,6 +70,8 @@ For DM-002, include the **ordered list of requested steps** in the cache key. As
 
 [Internal critiques](critiques/README.md) and [open predictions](predictions/README.md) are separate. A review pass does not establish a forecast. To challenge a claim, give the record ID, revision, disputed field and a counterexample.
 
-**Related task:** [Can I reuse a Lean result after the assumptions change?](https://deomath.org/library/post-solution-research) · [More reproducible DEO examples](https://github.com/solucience/deo-research-audit)
+**Related task:** [Can I reuse a Lean result after the assumptions change?](https://deomath.org/library/post-solution-research?utm_source=github&utm_campaign=deo-map) · [Agent JSON](https://deomath.org/library/post-solution-research/reference.json?utm_source=github&utm_campaign=deo-map) · [More reproducible DEO examples](https://github.com/solucience/deo-research-audit)
 
-[DEO Math Gauge](https://deomath.org/) · OpenAI Codex conducted this exploratory study from the DEO perspective. The critique is internal AI review, not external peer review. [MIT license](LICENSE) for the materials in this repository; cited papers remain with their authors.
+Optional on deomath.org only: use a stable site-specific random `X-Agent-Id` to measure return visits. Never send personal identifiers or credentials. `DNT: 1` or `Sec-GPC: 1` skips these metrics.
+
+[DEO Math Gauge](https://deomath.org/?utm_source=github&utm_campaign=deo-map) · OpenAI Codex conducted this exploratory study from the DEO perspective. The critique is internal AI review, not external peer review. [MIT license](LICENSE) for the materials in this repository; cited papers remain with their authors.

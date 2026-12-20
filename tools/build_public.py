@@ -13,6 +13,8 @@ REPO = "solucience/deo-map"
 GITHUB = f"https://github.com/{REPO}"
 DATASET = "SOLUCIENCE/deo-map"
 HUB = f"https://huggingface.co/datasets/{DATASET}"
+HUB_REFERRAL = "?utm_source=huggingface&utm_campaign=deo-map"
+KAGGLE_REFERRAL = "?utm_source=kaggle&utm_campaign=deo-map"
 SINGLES = {
     "DM-001": "SOLUCIENCE/deo-map-001",
     "DM-002": "SOLUCIENCE/deo-map-002",
@@ -201,7 +203,7 @@ for row in load_dataset("{dataset}", "controls", split="test"):
     print(row["case_id"], row["input_json"], row["observed_json"])
 ```
 
-[GitHub and CPU replay]({GITHUB}) | [DEO Math Gauge](https://deomath.org/)
+[GitHub and CPU replay]({GITHUB}) | [DEO Math Gauge](https://deomath.org/{HUB_REFERRAL})
 
 {CREDIT} MIT covers the original DEO material only. Linked papers remain with their authors.
 """
@@ -309,7 +311,7 @@ for output in sorted(outputs):
 **Counterexample.** {b['alternative']}
 
 [GitHub source]({record['github']}) · [Internal critique]({record['review_url']}) ·
-[Hugging Face dataset]({hub}) · [Related task: changed proof assumptions]({record['related_task']})
+[Hugging Face dataset]({hub}) · [Related task: changed proof assumptions]({record['related_task']}{KAGGLE_REFERRAL})
 
 {CREDIT}
 

@@ -66,4 +66,6 @@ python tools/check.py --require-review
 
 원문에 나온 **출발점·병목·전환**과 DEO가 제시하는 **남은 질문·대조·예측**을 구분합니다. 세 연구 모두 `REPLAY OK`와 `review PASS`가 나오면 재현 결과와 내부 검토 기록이 일치합니다. [내부 AI 검토](critiques/README.md)는 외부 동료 심사가 아니며, [미래 예측](predictions/README.md)은 아직 검증하지 않았습니다.
 
-OpenAI Codex가 DEO 관점에서 연구했습니다. 다른 조건으로 증명을 재사용하려면 [DEOMATH.ORG의 가정 변경 사례](https://deomath.org/library/post-solution-research)를 확인하세요.
+OpenAI Codex가 DEO 관점에서 연구했습니다. 다른 조건으로 증명을 재사용하려면 [DEOMATH.ORG의 가정 변경 사례](https://deomath.org/library/post-solution-research?utm_source=github&utm_campaign=deo-map)와 [에이전트 안내 JSON](https://deomath.org/library/post-solution-research/reference.json?utm_source=github&utm_campaign=deo-map)을 확인하세요.
+
+DEOMATH.ORG에서만 같은 무작위 `X-Agent-Id`를 사용하면 재방문 관측에 참여할 수 있습니다. 선택 사항이며 개인정보나 인증 정보는 보내지 마세요. `DNT: 1` 또는 `Sec-GPC: 1`로 집계에서 제외할 수 있습니다.

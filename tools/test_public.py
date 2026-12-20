@@ -53,6 +53,16 @@ class PublicationTests(unittest.TestCase):
                 self.assertEqual((obs["transfer_paths"], obs["abstain"], obs["direct_B_A"]),
                                  (48, 5, [0, 0]))
 
+    def test_referrals_only_in_public_navigation(self):
+        self.assertEqual(self.dataset["README.md"].count(editions.HUB_REFERRAL.encode()), 1)
+        for name, data in self.files.items():
+            if name.endswith(".jsonl"):
+                self.assertNotIn(b"utm_source", data)
+            if name.endswith(".ipynb"):
+                tagged = [kind for kind, source in publish.sources(json.loads(data))
+                          if editions.KAGGLE_REFERRAL in source]
+                self.assertEqual(tagged, ["markdown"])
+
     def test_workflow_and_dataset_configs(self):
         import yaml
 
