@@ -1,0 +1,18 @@
+{
+  "record": "DM-002",
+  "input": {
+    "first": [
+      1,
+      1
+    ],
+    "alternative": [
+      1,
+      2
+    ]
+  },
+  "counts": [
+    3,
+    3,
+    9
+  ]
+}
